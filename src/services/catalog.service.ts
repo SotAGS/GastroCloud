@@ -370,11 +370,12 @@ export class CatalogService {
     if (!businessName) throw new HttpError(400, 'El nombre del proveedor es obligatorio.');
     const businessNameNormalized = normalizeText(businessName);
     const existing = await Supplier.findOne({ where: { companyId: scope.companyId, businessNameNormalized } });
-    if (existing) throw new HttpError(409, 'Ya existe un proveedor con ese nombre en la empresa.');
+    if (existing) throw new HttpError(409, 'businessName|Ya existe un proveedor con ese nombre en la empresa.');
     if (payload.taxId?.trim()) {
       const taxIdExists = await Supplier.findOne({ where: { companyId: scope.companyId, taxId: payload.taxId.trim() } });
-      if (taxIdExists) throw new HttpError(409, 'Ya existe un proveedor con ese identificador fiscal en la empresa.');
+      if (taxIdExists) throw new HttpError(409, 'taxId|Ya existe un proveedor con ese identificador fiscal en la empresa.');
     }
+    await this.ensureSupplierContactsAvailable(scope.companyId, payload);
     return Supplier.create({
       companyId: scope.companyId,
       businessName,
@@ -397,13 +398,14 @@ export class CatalogService {
     const duplicate = await Supplier.findOne({
       where: { companyId: scope.companyId, businessNameNormalized, id: { [Op.ne]: supplier.id } },
     });
-    if (duplicate) throw new HttpError(409, 'Ya existe un proveedor con ese nombre en la empresa.');
+    if (duplicate) throw new HttpError(409, 'businessName|Ya existe un proveedor con ese nombre en la empresa.');
     if (payload.taxId?.trim()) {
       const taxIdExists = await Supplier.findOne({
         where: { companyId: scope.companyId, taxId: payload.taxId.trim(), id: { [Op.ne]: supplier.id } },
       });
-      if (taxIdExists) throw new HttpError(409, 'Ya existe un proveedor con ese identificador fiscal en la empresa.');
+      if (taxIdExists) throw new HttpError(409, 'taxId|Ya existe un proveedor con ese identificador fiscal en la empresa.');
     }
+    await this.ensureSupplierContactsAvailable(scope.companyId, payload, supplier.id);
     supplier.businessName = businessName;
     supplier.businessNameNormalized = businessNameNormalized;
     supplier.taxId = payload.taxId?.trim() || null;
@@ -412,6 +414,24 @@ export class CatalogService {
     supplier.address = payload.address?.trim() || null;
     await supplier.save();
     return supplier;
+  }
+
+  private async ensureSupplierContactsAvailable(companyId: string, payload: SupplierInput, excludeId?: string): Promise<void> {
+    const fields: Array<[keyof Pick<SupplierInput, 'email' | 'phone' | 'address'>, string]> = [
+      ['email', 'correo electrónico'], ['phone', 'teléfono'], ['address', 'dirección'],
+    ];
+    for (const [field, label] of fields) {
+      const value = payload[field]?.trim();
+      if (!value) continue;
+      const duplicate = await Supplier.findOne({
+        where: {
+          companyId,
+          [field]: { [Op.iLike]: value },
+          ...(excludeId ? { id: { [Op.ne]: excludeId } } : {}),
+        },
+      });
+      if (duplicate) throw new HttpError(409, `${field}|Ya existe un proveedor con ese ${label} en la empresa.`);
+    }
   }
 
   async setSupplierActive(user: AuthUser, supplierId: string, isActive: boolean) {

@@ -1,5 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import { CatalogService } from '../services/catalog.service';
+import { HttpError } from '../utils/http-error.util';
+import { validationResult } from 'express-validator';
 
 export class CatalogController {
   private readonly catalogService = new CatalogService();
@@ -130,9 +132,15 @@ export class CatalogController {
 
   async suppliers(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const suppliers = await this.catalogService.listSuppliers(req.session.user!);
-      res.render('catalogo/proveedores', { suppliers, user: req.session.user });
+      await this.renderSuppliers(req, res);
     } catch (error) {
+      if (error instanceof HttpError) {
+        const [field, message] = error.message.includes('|') ? error.message.split('|', 2) : ['', error.message];
+        try {
+          await this.renderSuppliers(req, res, { createValues: this.supplierPayload(req), createErrors: field ? { [field]: message } : {}, status: error.statusCode });
+        } catch (renderError) { next(renderError); }
+        return;
+      }
       next(error);
     }
   }
@@ -144,6 +152,19 @@ export class CatalogController {
     } catch (error) {
       next(error);
     }
+  }
+
+  async validateSupplier(req: Request, res: Response, next: NextFunction): Promise<void> {
+    const errors = validationResult(req).array({ onlyFirstError: true });
+    if (errors.length === 0) { next(); return; }
+    const fieldErrors: Record<string, string> = {};
+    for (const error of errors) {
+      const field = 'path' in error ? error.path : '';
+      if (field) fieldErrors[field] = error.msg;
+    }
+    try {
+      await this.renderSuppliers(req, res, { createValues: this.supplierPayload(req), createErrors: fieldErrors, status: 400 });
+    } catch (error) { next(error); }
   }
 
   async updateSupplier(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -176,5 +197,16 @@ export class CatalogController {
       phone: String(req.body.phone ?? ''),
       address: String(req.body.address ?? ''),
     };
+  }
+
+  private async renderSuppliers(
+    req: Request,
+    res: Response,
+    state: { createValues?: Record<string, string>; createErrors?: Record<string, string>; status?: number } = {},
+  ): Promise<void> {
+    const suppliers = await this.catalogService.listSuppliers(req.session.user!);
+    res.status(state.status ?? 200).render('catalogo/proveedores', {
+      suppliers, user: req.session.user, createValues: state.createValues ?? {}, createErrors: state.createErrors ?? {},
+    });
   }
 }

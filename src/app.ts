@@ -14,7 +14,9 @@ import { loadNavigationPermissions } from './middlewares/permission.middleware';
 export const createApp = () => {
   const app = express();
 
-  const proxyHops = process.env.TRUST_PROXY_HOPS ?? '0';
+  // Render terminates HTTPS at its reverse proxy, so trust its forwarded protocol
+  // by default in production. Local development continues to trust no proxies.
+  const proxyHops = process.env.TRUST_PROXY_HOPS ?? (isProduction ? '1' : '0');
   if (!/^(?:[0-9]|1[0-6])$/.test(proxyHops)) {
     throw new Error('TRUST_PROXY_HOPS debe ser un entero entre 0 y 16.');
   }

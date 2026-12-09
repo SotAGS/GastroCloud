@@ -44,7 +44,7 @@ router.patch('/categorias/:id/estado', ...manageCategories, catalogIdValidator, 
 );
 
 router.get('/proveedores', ...read, (req, res, next) => controller.suppliers(req, res, next));
-router.post('/proveedores', ...manageSuppliers, supplierValidator, handleValidation, (req: Request, res: Response, next: NextFunction) =>
+router.post('/proveedores', ...manageSuppliers, supplierValidator, (req: Request, res: Response, next: NextFunction) => controller.validateSupplier(req, res, next), (req: Request, res: Response, next: NextFunction) =>
   controller.createSupplier(req, res, next),
 );
 router.put('/proveedores/:id', ...manageSuppliers, catalogIdValidator, supplierValidator, handleValidation, (req: Request, res: Response, next: NextFunction) =>

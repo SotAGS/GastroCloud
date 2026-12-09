@@ -12,6 +12,12 @@ const categoryOptions = (selectedId, activeOnly) => (categories || [])
 const activeCategoryOptions = (categories || []).filter((category) => category.isActive)
   .map((category) => `<option value="${escapeHtml(category.id)}">${escapeHtml(category.name)} (${escapeHtml(category.local?.name || '')})</option>`)
   .join('');
+const unitOptions = (selected = 'unidad') => `
+  <optgroup label="Unidades"><option value="unidad" ${selected === 'unidad' ? 'selected' : ''}>Unidad (u)</option></optgroup>
+  <optgroup label="Volumen"><option value="litro" ${selected === 'litro' ? 'selected' : ''}>Litro (L)</option><option value="mililitro" ${selected === 'mililitro' ? 'selected' : ''}>Mililitro (ml)</option></optgroup>
+  <optgroup label="Peso"><option value="kilogramo" ${selected === 'kilogramo' ? 'selected' : ''}>Kilogramo (kg)</option><option value="gramo" ${selected === 'gramo' ? 'selected' : ''}>Gramo (g)</option></optgroup>
+  ${!['unidad', 'litro', 'mililitro', 'kilogramo', 'gramo'].includes(selected) ? `<option value="${escapeHtml(selected)}" selected>${escapeHtml(selected)} (actual)</option>` : ''}
+`;
 %>
 <%- include('../layouts/app-shell', {
   title: 'Productos',
@@ -33,7 +39,7 @@ const activeCategoryOptions = (categories || []).filter((category) => category.i
               <div class="col-md-3"><label class="form-label">Categoría</label><select class="form-select" name="categoryId" id="new-product-category" required><option value="">Seleccionar</option>${activeCategoryOptions}</select></div>
               <div class="col-md-3"><label class="form-label">Nombre</label><input class="form-control" name="name" maxlength="120" required /></div>
               <div class="col-md-3"><label class="form-label">Código SKU</label><input class="form-control" name="sku" maxlength="40" /></div>
-              <div class="col-md-2"><label class="form-label">Unidad</label><input class="form-control" name="unit" value="unidad" maxlength="20" required /></div>
+              <div class="col-md-2"><label class="form-label">Unidad</label><select class="form-select" name="unit" required>${unitOptions()}</select></div>
               <div class="col-md-2"><label class="form-label">Precio de venta</label><input class="form-control" type="number" step="0.01" min="0" name="salePrice" value="0" required /></div>
               <div class="col-md-2"><label class="form-label">Stock inicial</label><input class="form-control" type="number" step="0.001" min="0" name="initialQuantity" value="0" /></div>
               <div class="col-md-6"><label class="form-label">Descripción</label><input class="form-control" name="description" maxlength="300" /></div>
@@ -66,7 +72,7 @@ const activeCategoryOptions = (categories || []).filter((category) => category.i
                         <div class="col-md-4"><label class="form-label">Categoría</label><select class="form-select" name="categoryId" required>${productCategories}</select></div>
                         <div class="col-md-4"><label class="form-label">Nombre</label><input class="form-control" name="name" value="${escapeHtml(product.name)}" maxlength="120" required /></div>
                         <div class="col-md-4"><label class="form-label">Código SKU</label><input class="form-control" name="sku" value="${escapeHtml(product.sku || '')}" maxlength="40" /></div>
-                        <div class="col-md-3"><label class="form-label">Unidad</label><input class="form-control" name="unit" value="${escapeHtml(product.unit)}" maxlength="20" required /></div>
+                        <div class="col-md-3"><label class="form-label">Unidad</label><select class="form-select" name="unit" required>${unitOptions(product.unit)}</select></div>
                         <div class="col-md-3"><label class="form-label">Precio</label><input class="form-control" type="number" step="0.01" min="0" name="salePrice" value="${Number(product.salePrice).toFixed(2)}" required /></div>
                         <div class="col-md-3"><label class="form-label">Stock actual</label><input class="form-control" type="number" step="0.001" min="0" name="currentQuantity" value="${Number(stock?.currentQuantity || 0).toFixed(3)}" required /></div>
                         <div class="col-md-3"><label class="form-label">Descripción</label><input class="form-control" name="description" value="${escapeHtml(product.description || '')}" maxlength="300" /></div>

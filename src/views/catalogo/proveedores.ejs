@@ -8,12 +8,14 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character
   body: `
     <section class="panel-card">
       <div class="d-flex justify-content-between align-items-center mb-3"><h2 class="section-title">Proveedores de la empresa</h2><a class="btn btn-sm btn-outline-light" href="/catalogo/productos">Productos</a></div>
-      <form method="post" action="/catalogo/proveedores" class="row g-2 mb-4">
-        <div class="col-md-3"><label class="form-label">Razón social</label><input class="form-control" name="businessName" maxlength="150" required /></div>
-        <div class="col-md-2"><label class="form-label">CUIT / ID fiscal</label><input class="form-control" name="taxId" maxlength="30" /></div>
-        <div class="col-md-2"><label class="form-label">Email</label><input class="form-control" type="email" name="email" maxlength="120" /></div>
-        <div class="col-md-2"><label class="form-label">Teléfono</label><input class="form-control" name="phone" maxlength="30" /></div>
-        <div class="col-md-2"><label class="form-label">Dirección</label><input class="form-control" name="address" maxlength="200" /></div>
+      <% const values = typeof createValues === 'undefined' ? {} : createValues; const errors = typeof createErrors === 'undefined' ? {} : createErrors; %>
+      <form method="post" action="/catalogo/proveedores" class="row g-2 mb-4" novalidate>
+        ${errors.businessName ? `<div class="col-12"><div class="alert alert-danger mb-1">${escapeHtml(errors.businessName)}</div></div>` : ''}
+        <div class="col-md-3"><label class="form-label">Razón social</label><input class="form-control ${errors.businessName ? 'is-invalid' : ''}" name="businessName" maxlength="150" value="${escapeHtml(values.businessName || '')}" required /><div class="invalid-feedback">${escapeHtml(errors.businessName || 'Ingresa la razón social del proveedor.')}</div></div>
+        <div class="col-md-2"><label class="form-label">CUIT / ID fiscal</label><input class="form-control ${errors.taxId ? 'is-invalid' : ''}" name="taxId" maxlength="30" value="${escapeHtml(values.taxId || '')}" />${errors.taxId ? `<div class="invalid-feedback d-block">${escapeHtml(errors.taxId)}</div>` : ''}</div>
+        <div class="col-md-2"><label class="form-label">Email</label><input class="form-control ${errors.email ? 'is-invalid' : ''}" type="email" name="email" maxlength="120" value="${escapeHtml(values.email || '')}" />${errors.email ? `<div class="invalid-feedback d-block">${escapeHtml(errors.email)}</div>` : ''}</div>
+        <div class="col-md-2"><label class="form-label">Teléfono</label><input class="form-control ${errors.phone ? 'is-invalid' : ''}" name="phone" maxlength="30" value="${escapeHtml(values.phone || '')}" />${errors.phone ? `<div class="invalid-feedback d-block">${escapeHtml(errors.phone)}</div>` : ''}</div>
+        <div class="col-md-2"><label class="form-label">Dirección</label><input class="form-control ${errors.address ? 'is-invalid' : ''}" name="address" maxlength="200" value="${escapeHtml(values.address || '')}" />${errors.address ? `<div class="invalid-feedback d-block">${escapeHtml(errors.address)}</div>` : ''}</div>
         <div class="col-md-1 d-flex align-items-end"><button class="btn btn-light" type="submit">Crear</button></div>
       </form>
       <div class="table-responsive"><table class="table table-dark table-hover align-middle">
