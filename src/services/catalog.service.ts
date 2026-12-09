@@ -39,15 +39,23 @@ export class CatalogService {
     return Product.findAll({
       where: {
         companyId: scope.companyId,
-        localId: scope.localId ?? { [Op.not]: null },
+        localId: { [Op.not]: null },
       },
       paranoid: false,
       include: [
         { model: Category },
-        { association: 'stocks' },
-        { model: Local, attributes: ['id', 'name'] },
+        { association: 'stocks', where: { localId: user.localId }, required: false },
       ],
-      order: [[{ model: Local, as: 'local' }, 'name', 'ASC'], ['name', 'ASC']],
+      order: [['name', 'ASC']],
+    });
+  }
+
+  async listProductCategories(user: AuthUser) {
+    const scope = getTenantScope(user);
+    return Category.findAll({
+      where: { companyId: scope.companyId, localId: { [Op.not]: null } },
+      include: [{ model: Local, attributes: ['id', 'name'] }],
+      order: [['name', 'ASC']],
     });
   }
 
@@ -89,7 +97,7 @@ export class CatalogService {
     const [suppliers, products] = await Promise.all([
       Supplier.findAll({ where: { companyId: scope.companyId, isActive: true }, order: [['businessName', 'ASC']] }),
       Product.findAll({
-        where: { companyId: scope.companyId, localId: user.localId, isActive: true },
+        where: { companyId: scope.companyId, localId: { [Op.not]: null }, isActive: true },
         order: [['name', 'ASC']],
       }),
     ]);
@@ -163,14 +171,14 @@ export class CatalogService {
     const scope = getTenantScope(user);
     const local = await this.findLocal(payload.localId, scope.companyId, scope.localId);
     const category = await Category.findOne({
-      where: { id: payload.categoryId, companyId: scope.companyId, localId: local.id, isActive: true },
+      where: { id: payload.categoryId, companyId: scope.companyId, localId: { [Op.not]: null }, isActive: true },
     });
-    if (!category) throw new HttpError(400, 'La categoría no pertenece a la sucursal elegida o está inactiva.');
+    if (!category) throw new HttpError(400, 'La categoría no pertenece a la empresa o está inactiva.');
     this.validateProductInput(payload);
 
     return sequelize.transaction(async (transaction) => {
-      await this.ensureProductNameAvailable(normalizeText(payload.name), local.id, transaction);
-      if (payload.sku?.trim()) await this.ensureProductSkuAvailable(payload.sku.trim(), local.id, transaction);
+      await this.ensureProductNameAvailable(normalizeText(payload.name), scope.companyId, transaction);
+      if (payload.sku?.trim()) await this.ensureProductSkuAvailable(payload.sku.trim(), scope.companyId, transaction);
 
       const product = await Product.create(
         {
@@ -226,21 +234,21 @@ export class CatalogService {
         where: {
           id: productId,
           companyId: scope.companyId,
-          localId: local.id,
+          localId: { [Op.not]: null },
         },
         transaction,
         lock: transaction.LOCK.UPDATE,
       });
-      if (!product) throw new HttpError(404, 'Producto no encontrado en la sucursal indicada.');
+      if (!product) throw new HttpError(404, 'Producto no encontrado en la empresa.');
       const category = await Category.findOne({
-        where: { id: payload.categoryId, companyId: scope.companyId, localId: local.id, isActive: true },
+        where: { id: payload.categoryId, companyId: scope.companyId, localId: { [Op.not]: null }, isActive: true },
         transaction,
       });
-      if (!category) throw new HttpError(400, 'La categoría no pertenece a la sucursal elegida o está inactiva.');
+      if (!category) throw new HttpError(400, 'La categoría no pertenece a la empresa o está inactiva.');
 
-      await this.ensureProductNameAvailable(normalizeText(payload.name), local.id, transaction, product.id);
+      await this.ensureProductNameAvailable(normalizeText(payload.name), scope.companyId, transaction, product.id);
       if (payload.sku?.trim()) {
-        await this.ensureProductSkuAvailable(payload.sku.trim(), local.id, transaction, product.id);
+        await this.ensureProductSkuAvailable(payload.sku.trim(), scope.companyId, transaction, product.id);
       }
 
       product.categoryId = category.id;
@@ -299,14 +307,15 @@ export class CatalogService {
   }
 
   async reactivateProduct(user: AuthUser, productId: string) {
+    const scope = getTenantScope(user);
     const product = await this.findProductForUser(user, productId);
     if (!product.localId) throw new HttpError(409, 'No se puede reactivar un producto sin sucursal asignada.');
     const category = await Category.findOne({
-      where: { id: product.categoryId, companyId: product.companyId, localId: product.localId, isActive: true },
+      where: { id: product.categoryId, companyId: product.companyId, localId: { [Op.not]: null }, isActive: true },
     });
     if (!category) throw new HttpError(409, 'Activa primero la categoría asociada al producto.');
-    await this.ensureProductNameAvailable(product.nameNormalized, product.localId, undefined, product.id);
-    if (product.sku) await this.ensureProductSkuAvailable(product.sku, product.localId, undefined, product.id);
+    await this.ensureProductNameAvailable(product.nameNormalized, scope.companyId, undefined, product.id);
+    if (product.sku) await this.ensureProductSkuAvailable(product.sku, scope.companyId, undefined, product.id);
     await product.restore();
     product.isActive = true;
     await product.save();
@@ -319,7 +328,7 @@ export class CatalogService {
         where: {
           id: productId,
           companyId: scope.companyId,
-          ...(scope.localId ? { localId: scope.localId } : {}),
+          localId: { [Op.not]: null },
         },
         paranoid: false,
         transaction,
@@ -342,7 +351,7 @@ export class CatalogService {
         purchases ||
         movements ||
         stocks.some(
-          (stock) => stock.localId !== product.localId || Number(stock.currentQuantity) !== 0,
+          (stock) => Number(stock.currentQuantity) !== 0,
         )
       ) {
         throw new HttpError(
@@ -419,7 +428,7 @@ export class CatalogService {
       where: {
         id: productId,
         companyId: scope.companyId,
-        ...(scope.localId ? { localId: scope.localId } : {}),
+        localId: { [Op.not]: null },
       },
       paranoid: false,
     });
@@ -459,24 +468,24 @@ export class CatalogService {
 
   private async ensureProductNameAvailable(
     nameNormalized: string,
-    localId: string,
+    companyId: string,
     transaction?: Transaction,
     excludeId?: string,
   ) {
     const product = await Product.findOne({
-      where: { localId, nameNormalized, ...(excludeId ? { id: { [Op.ne]: excludeId } } : {}) },
+      where: { companyId, localId: { [Op.not]: null }, nameNormalized, ...(excludeId ? { id: { [Op.ne]: excludeId } } : {}) },
       transaction,
       paranoid: false,
     });
-    if (product) throw new HttpError(409, 'Ya existe un producto con ese nombre en la sucursal.');
+    if (product) throw new HttpError(409, 'Ya existe un producto con ese nombre en la empresa.');
   }
 
-  private async ensureProductSkuAvailable(sku: string, localId: string, transaction?: Transaction, excludeId?: string) {
+  private async ensureProductSkuAvailable(sku: string, companyId: string, transaction?: Transaction, excludeId?: string) {
     const product = await Product.findOne({
-      where: { localId, sku, ...(excludeId ? { id: { [Op.ne]: excludeId } } : {}) },
+      where: { companyId, localId: { [Op.not]: null }, sku, ...(excludeId ? { id: { [Op.ne]: excludeId } } : {}) },
       transaction,
       paranoid: false,
     });
-    if (product) throw new HttpError(409, 'Ya existe un producto con ese código en la sucursal.');
+    if (product) throw new HttpError(409, 'Ya existe un producto con ese código en la empresa.');
   }
 }

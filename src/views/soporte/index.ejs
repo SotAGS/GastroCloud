@@ -29,11 +29,18 @@
       <% if (canManageSupport) { %>
         <section class="panel-card">
           <h2>Cuentas de soporte</h2>
-          <ul><% accounts.forEach((account) => { %><li><%= account.user.username %><%= account.canManageSupport ? ' (administrador)' : '' %></li><% }) %></ul>
+          <ul><% accounts.forEach((account) => { %><li>
+            <%= account.user.username %><%= account.canManageSupport ? ' (administrador)' : '' %>
+            <form method="post" action="/soporte/cuentas/<%= account.userId %>/recuperacion">
+              <label>Correo de recuperación <input type="email" name="recoveryEmail" maxlength="120" value="<%= account.user.recoveryEmail || '' %>" required /></label>
+              <button class="btn btn-sm btn-outline-light">Guardar</button>
+            </form>
+          </li><% }) %></ul>
           <form method="post" action="/soporte/cuentas" class="login-form">
             <label>Nombre <input class="form-control" name="fullName" maxlength="120" required /></label>
             <label>Usuario <input class="form-control" name="username" maxlength="50" required /></label>
             <label>Correo <input class="form-control" type="email" name="email" maxlength="120" required /></label>
+            <label>Correo secundario <input class="form-control" type="email" name="recoveryEmail" maxlength="120" required /></label>
             <label>Contraseña inicial <input class="form-control" type="password" name="password" minlength="12" maxlength="72" required /></label>
             <button class="btn btn-light">Crear soporte</button>
           </form>

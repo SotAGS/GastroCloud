@@ -4,6 +4,7 @@ import { AccountService } from '../services/account.service';
 import { HttpError } from '../utils/http-error.util';
 import { SupportAccount } from '../models/support-account.model';
 import { Company } from '../models/company.model';
+import { AuditEvent } from '../models/audit-event.model';
 
 export class AuthController {
   private readonly authService = new AuthService();
@@ -16,6 +17,7 @@ export class AuthController {
       return;
     }
     res.render('auth/login', {
+      notice: req.query.reason === 'recovered' ? 'Tu contraseña fue actualizada. Ya puedes iniciar sesión.' : null,
       error: req.query.reason === 'support-session'
         ? 'Tu sesión anterior ya no es válida. Inicia sesión con una cuenta habilitada para soporte.'
         : req.query.reason === 'company-inactive'
@@ -42,6 +44,7 @@ export class AuthController {
         companyName: String(req.body.companyName ?? ''),
         localName: String(req.body.localName ?? 'Sucursal principal'),
         email: String(req.body.email ?? ''),
+        recoveryEmail: String(req.body.recoveryEmail ?? ''),
         password: String(req.body.password ?? ''),
       });
 
@@ -97,9 +100,15 @@ export class AuthController {
               || Buffer.byteLength(req.body.password, 'utf8') > 72,
           };
         }
-        req.session.save((saveError) => {
+        req.session.save(async (saveError) => {
           if (saveError) {
             next(saveError);
+            return;
+          }
+          try {
+            await AuditEvent.create({ companyId: user.companyId, userId: user.id, userName: user.fullName, localId: user.localId, eventType: 'INGRESO', details: 'Inicio de sesión' });
+          } catch (auditError) {
+            next(auditError);
             return;
           }
           res.redirect(support ? '/soporte' : '/dashboard');
@@ -120,9 +129,15 @@ export class AuthController {
   }
 
   // Cierra la sesion actual y regresa al formulario de acceso.
-  logout(req: Request, res: Response): void {
-    req.session.destroy(() => {
-      res.redirect('/auth/login');
-    });
+  async logout(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const user = req.session.user;
+      if (user?.companyId) {
+        await AuditEvent.create({ companyId: user.companyId, userId: user.id, userName: user.fullName, localId: user.localId, eventType: 'EGRESO', details: 'Cierre de sesión' });
+      }
+      req.session.destroy((error) => error ? next(error) : res.redirect('/auth/login'));
+    } catch (error) {
+      next(error);
+    }
   }
 }

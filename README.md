@@ -8,7 +8,7 @@ El alcance actual incluye registro de ventas por sucursal, control transaccional
 
 Antes de comenzar, asegúrate de tener instalado:
 
-- **Node.js** (versión 16 o superior)
+- **Node.js** (versión 20 o superior)
   - Descargar desde: https://nodejs.org/
   
 - **PostgreSQL** (versión 12 o superior)
@@ -85,7 +85,7 @@ Antes de iniciar una versión con datos existentes, realiza un respaldo y aplica
 psql -h localhost -U postgres -d gastrocloud -f scripts\migrations\001_tenant_scope.sql
 ```
 
-La migración conserva los datos y asigna empresa/sucursal a los registros históricos cuando puede inferir un único propietario. Los productos y categorías ahora son propios de una sucursal; el precio de venta también pertenece al producto local. El stock inicial parte de cero por defecto; si se carga o corrige una cantidad desde el catálogo, queda registrado un movimiento de ajuste. Los registros históricos cuya sucursal no puede inferirse de forma inequívoca quedan con `local_id` vacío para revisión y no aparecen en los catálogos de sucursal. No los reasignes automáticamente: contrasta compras, ventas y movimientos antes de resolverlos.
+La migración conserva los datos y asigna empresa/sucursal a los registros históricos cuando puede inferir un único propietario. El stock inicial parte de cero por defecto; si se carga o corrige una cantidad desde el catálogo, queda registrado un movimiento de ajuste. Los registros históricos cuya sucursal no puede inferirse de forma inequívoca quedan con `local_id` vacío para revisión y no aparecen en el catálogo. No los reasignes automáticamente: contrasta compras, ventas y movimientos antes de resolverlos.
 
 Las empresas nuevas reciben roles iniciales EMPLEADO, GERENTE y CONTADOR. Sus permisos pueden personalizarse sin afectar a otras empresas; el rol ADMIN permanece protegido. La migración no se ejecuta automáticamente ni debe correrse sin verificar el respaldo y la base de destino.
 
@@ -155,6 +155,22 @@ La migración conserva usuarios y permisos al reemplazar el rol EMPLEADO compart
 3. Si la migración informa un conflicto, no inicies la nueva versión: revisa el error y los datos. Tras completarla, despliega la nueva versión y vuelve a habilitar la aplicación.
 
 La migración se registra para no volver a crear roles si se ejecuta de nuevo. Los permisos y asignaciones se actualizan en las sesiones activas en la siguiente solicitud.
+
+### Productos compartidos entre sucursales
+
+Para una base existente, detén la aplicación, realiza un respaldo verificable y aplica `scripts\migrations\005_shared_products.sql` con `psql -v ON_ERROR_STOP=1` antes de iniciar esta versión. La migración se detiene si una empresa tiene productos con el mismo nombre normalizado o SKU, incluidos los desactivados o eliminados. Revisa los duplicados y sus historiales antes de resolverlos; la migración no fusiona productos.
+
+El catálogo y el precio de cada producto son compartidos dentro de la empresa; el stock sigue siendo independiente para cada sucursal. Al crear un producto, la sucursal elegida indica únicamente dónde se carga el stock inicial. Al editar, el stock mostrado corresponde a la sucursal del usuario. Las categorías siguen asociadas a su sucursal de origen, pero pueden seleccionarse para productos compartidos. Los productos históricos sin sucursal asignada permanecen fuera del catálogo hasta su revisión.
+
+### Recuperación de contraseña
+
+En una base existente, detén la aplicación, realiza un respaldo verificable y aplica `scripts\migrations\006_password_recovery.sql` con `psql -v ON_ERROR_STOP=1` antes de iniciar esta versión. Los usuarios existentes conservan sus contraseñas y no reciben automáticamente un correo secundario: un administrador debe agregarlo en Seguridad. Para las cuentas de soporte, el administrador de GastroCloud lo agrega en el panel de soporte. Hasta entonces esas cuentas no pueden recuperar su contraseña por correo.
+
+Configura en `.env` las variables `PUBLIC_BASE_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` y `SMTP_FROM`, siguiendo [.env.example](.env.example). La URL debe ser el origen público de la aplicación sin ruta, por ejemplo `https://tu-dominio`; en producción debe usar HTTPS. El servidor SMTP debe aceptar autenticación y TLS (TLS implícito en el puerto 465; STARTTLS en los demás). No agregues credenciales al repositorio. Sin esta configuración la solicitud de recuperación informa que el servicio no está disponible.
+
+En el inicio de sesión, **¿Olvidaste tu contraseña?** solicita el usuario o correo principal y envía el enlace al correo secundario. El enlace vence a los 30 minutos, solo puede utilizarse una vez y cierra las sesiones anteriores. La contraseña nueva requiere al menos 8 caracteres (12 para soporte) y no más de 72 bytes. Las solicitudes se limitan por IP en cada proceso y por cuenta durante un minuto; en despliegues con varios procesos se necesita además un límite compartido en el proxy. Comprueba con un buzón de prueba real tanto la recepción como el vencimiento antes de habilitarlo en producción.
+
+Si hay un proxy inverso, configura `TRUST_PROXY_HOPS` con la cantidad exacta de proxies confiables entre el cliente y la aplicación; sin proxy usa `0`. El proxy debe eliminar las cabeceras reenviadas que envíe el cliente y establecer las suyas. Una configuración incorrecta permite falsear la IP o hace que todos los usuarios compartan el límite. Las modificaciones del correo de recuperación requieren un encabezado `Origin` igual a `PUBLIC_BASE_URL`.
 
 ## Ejecutar la Aplicación
 

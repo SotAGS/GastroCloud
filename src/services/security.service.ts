@@ -16,6 +16,7 @@ interface CreateUserPayload {
   fullName: string;
   username: string;
   email: string;
+  recoveryEmail: string;
   password: string;
   roleId: string;
   companyId?: string | null;
@@ -27,6 +28,7 @@ interface UpdateUserPayload {
   fullName: string;
   username: string;
   email: string;
+  recoveryEmail?: string;
   roleId: string;
   localId: string;
   isActive: boolean;
@@ -105,6 +107,7 @@ export class SecurityService {
       fullName: user.fullName,
       username: user.username,
       email: user.email,
+      recoveryEmail: user.recoveryEmail,
       companyId: user.companyId,
       localId: user.localId,
       localName: user.local?.name ?? null,
@@ -155,6 +158,10 @@ export class SecurityService {
     }
 
     await this.ensureUniqueUserFields(payload.username, payload.email);
+    const recoveryEmail = payload.recoveryEmail.trim().toLowerCase();
+    if (!recoveryEmail || recoveryEmail === payload.email.trim().toLowerCase()) {
+      throw new HttpError(400, 'El correo de recuperación debe ser distinto del correo principal.');
+    }
 
     const passwordHash = await bcrypt.hash(payload.password, 10);
 
@@ -190,6 +197,7 @@ export class SecurityService {
         fullName: payload.fullName,
         username: payload.username,
         email: payload.email,
+        recoveryEmail,
         passwordHash,
         roleId: payload.roleId,
         companyId: company.id,
@@ -206,6 +214,18 @@ export class SecurityService {
     }
 
     await this.ensureUniqueUserFields(payload.username, payload.email, user.id);
+    const recoveryEmail = payload.recoveryEmail === undefined
+      ? user.recoveryEmail
+      : payload.recoveryEmail.trim().toLowerCase() || null;
+    if (recoveryEmail === payload.email.trim().toLowerCase()) {
+      throw new HttpError(400, 'El correo de recuperación debe ser distinto del correo principal.');
+    }
+    if (user.recoveryEmail && !recoveryEmail) {
+      throw new HttpError(400, 'No se puede eliminar el correo de recuperación.');
+    }
+    if (actorRole !== UserRole.ADMIN && recoveryEmail !== user.recoveryEmail) {
+      throw new HttpError(403, 'Solo un administrador puede modificar el correo de recuperación.');
+    }
 
     const role = await Role.findByPk(payload.roleId);
     if (!role || !this.canAssignRoleToCompany(role, companyId, actorRole, user.roleId)) {
@@ -221,6 +241,7 @@ export class SecurityService {
       fullName: payload.fullName,
       username: payload.username,
       email: payload.email,
+      recoveryEmail,
       roleId: payload.roleId,
       localId: local.id,
       isActive: payload.isActive,
@@ -228,6 +249,11 @@ export class SecurityService {
 
     if (payload.password && payload.password.trim()) {
       updateValues.passwordHash = await bcrypt.hash(payload.password, 10);
+    }
+    if (recoveryEmail !== user.recoveryEmail || updateValues.passwordHash) {
+      updateValues.resetTokenHash = null;
+      updateValues.resetExpiresAt = null;
+      updateValues.resetRequestedAt = null;
     }
 
     await User.update(updateValues, { where: { id: user.id, companyId } });

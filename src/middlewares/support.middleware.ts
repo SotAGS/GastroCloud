@@ -34,7 +34,8 @@ export async function supportContext(req: Request, res: Response, next: NextFunc
         include: [{ model: Role, include: [{ model: RolePermission }] }],
       });
       const role = currentUser?.role;
-      if (!currentUser?.isActive || currentUser.companyId !== company.id || !role ||
+      if (!currentUser?.isActive || (currentUser.authVersion ?? 0) !== (user.authVersion ?? 0) ||
+          currentUser.companyId !== company.id || !role ||
           (role.name === 'ADMIN' && role.companyId !== null) ||
           (role.companyId !== company.id &&
             !(role.companyId === null && ['ADMIN', 'EMPLEADO'].includes(role.name)))) {
@@ -61,7 +62,8 @@ export async function supportContext(req: Request, res: Response, next: NextFunc
 
     const account = await SupportAccount.findByPk(user.id, { include: [{ model: User, required: true }] });
     const home = await Company.findByPk(support.homeCompanyId);
-    if (!account || !account.user.isActive || account.user.companyId !== support.homeCompanyId
+    if (!account || !account.user.isActive ||
+      (account.user.authVersion ?? 0) !== (user.authVersion ?? 0) || account.user.companyId !== support.homeCompanyId
       || !home?.isSupportOperator || !home.isActive) {
       req.session.destroy((error) => {
         if (error) next(error);

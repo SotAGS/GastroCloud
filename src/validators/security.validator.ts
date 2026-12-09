@@ -11,6 +11,9 @@ export const createUserValidator = [
     .matches(USERNAME_PATTERN)
     .withMessage('Usuario solo puede contener letras, numeros, punto, guion y guion bajo.'),
   body('email').trim().isEmail().withMessage('Email invalido.').normalizeEmail(),
+  body('recoveryEmail').trim().isLength({ max: 120 }).isEmail().withMessage('Correo de recuperación inválido.')
+    .custom((value, { req }) => value.toLowerCase() !== String(req.body.email).toLowerCase())
+    .withMessage('El correo de recuperación debe ser distinto del correo principal.'),
   body('password').notEmpty().withMessage('Contrasena es obligatoria.'),
   body('roleId').trim().notEmpty().withMessage('Rol es obligatorio.'),
   body('companyId').optional({ values: 'falsy' }).trim().notEmpty().withMessage('Empresa invalida.'),
@@ -27,6 +30,9 @@ export const updateUserValidator = [
     .matches(USERNAME_PATTERN)
     .withMessage('Usuario solo puede contener letras, numeros, punto, guion y guion bajo.'),
   body('email').trim().isEmail().withMessage('Email invalido.').normalizeEmail(),
+  body('recoveryEmail').optional({ values: 'falsy' }).trim().isLength({ max: 120 }).isEmail().withMessage('Correo de recuperación inválido.')
+    .custom((value, { req }) => value.toLowerCase() !== String(req.body.email).toLowerCase())
+    .withMessage('El correo de recuperación debe ser distinto del correo principal.'),
   body('password').optional({ values: 'falsy' }).isString().withMessage('Contrasena invalida.'),
   body('roleId').trim().notEmpty().withMessage('Rol es obligatorio.'),
   body('localId').isUUID().withMessage('Sucursal invalida.'),

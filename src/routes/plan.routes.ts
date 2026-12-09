@@ -1,50 +1,48 @@
-import { NextFunction, Request, Response, Router } from 'express';
-import { param, validationResult } from 'express-validator';
-import { env, isProduction } from '../config/env.config';
+import { Router } from 'express';
+import { Company } from '../models';
 import { UserRole } from '../enums/user-role.enum';
 import { requireAuth } from '../middlewares/auth.middleware';
 import { requireRole } from '../middlewares/role.middleware';
-import { SandboxPaymentService } from '../services/sandbox-payment.service';
 import { HttpError } from '../utils/http-error.util';
 import { hasSameOrigin } from '../utils/request-origin.util';
+import { requireCompanyAdministrator } from '../services/company-administrator.service';
+import { getEffectiveSubscriptionPlan } from '../services/account-policy.service';
+import { SubscriptionPlan } from '../enums/subscription-plan.enum';
 
 const router = Router();
-const payments = new SandboxPaymentService();
+const DEMO_PREMIUM_DAYS = 30;
 
 router.use(requireAuth, requireRole(UserRole.ADMIN));
 
 router.get('/', async (req, res, next) => {
   try {
-    if (isProduction) throw new HttpError(403, 'El pago de prueba solo está disponible en desarrollo.');
-    const { attempts, company } = await payments.list(req.session.user!);
+    const actor = await requireCompanyAdministrator(req.session.user);
+    const company = actor.company;
     res.render('planes/index', {
       user: req.session.user,
-      attempts,
       premiumExpiresAt: company.premiumExpiresAt,
-      configured: Boolean(env.mercadoPagoTestAccessToken),
-      confirmed: req.query.confirmed === '1',
+      activePlan: getEffectiveSubscriptionPlan(company.subscriptionPlan, company.subscriptionStatus, company.premiumExpiresAt),
+      activated: req.query.activated === '1',
     });
   } catch (error) {
     next(error);
   }
 });
 
-router.post('/pagos', async (req, res, next) => {
+router.post('/activar-demo', async (req, res, next) => {
   try {
     if (!hasSameOrigin(req)) throw new HttpError(403, 'La solicitud no tiene un origen válido.');
-    const checkoutUrl = await payments.create(req.session.user!);
-    res.redirect(checkoutUrl);
-  } catch (error) {
-    next(error);
-  }
-});
-
-router.post('/pagos/:id/confirmar', param('id').isUUID(), async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    if (!hasSameOrigin(req)) throw new HttpError(403, 'La solicitud no tiene un origen válido.');
-    if (!validationResult(req).isEmpty()) throw new HttpError(400, 'Pago de prueba inválido.');
-    await payments.confirm(req.session.user!, String(req.params.id ?? ''));
-    res.redirect('/planes?confirmed=1');
+    const actor = await requireCompanyAdministrator(req.session.user);
+    const company = await Company.findOne({ where: { id: actor.companyId, isActive: true, isSupportOperator: false } });
+    if (!company) throw new HttpError(404, 'Empresa no encontrada.');
+    if (getEffectiveSubscriptionPlan(company.subscriptionPlan, company.subscriptionStatus, company.premiumExpiresAt) === SubscriptionPlan.PREMIUM) {
+      throw new HttpError(409, 'La empresa ya tiene Premium activo.');
+    }
+    company.subscriptionPlan = SubscriptionPlan.PREMIUM;
+    company.subscriptionStatus = 'ACTIVE';
+    company.premiumExpiresAt = new Date(Date.now() + DEMO_PREMIUM_DAYS * 24 * 60 * 60 * 1000);
+    await company.save();
+    res.redirect('/planes?activated=1');
   } catch (error) {
     next(error);
   }

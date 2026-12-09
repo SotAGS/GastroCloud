@@ -4,13 +4,13 @@ import { CreatePurchaseDto } from '../interfaces/dto.interface';
 import { PurchaseStatus } from '../enums/purchase-status.enum';
 import { TenantScope } from '../utils/tenant-scope.util';
 
-const purchaseIncludes = (companyId: string, localId?: string | null): Includeable[] => [
+const purchaseIncludes = (companyId: string): Includeable[] => [
   { model: Supplier, where: { companyId }, required: false },
   { model: User, as: 'createdBy', where: { companyId }, required: false },
   {
     model: PurchaseDetail,
     as: 'details',
-    include: [{ model: Product, where: { companyId, ...(localId ? { localId } : {}) }, required: false }],
+    include: [{ model: Product, where: { companyId }, required: false }],
   },
 ];
 
@@ -22,7 +22,7 @@ export class PurchaseRepository {
     };
     return Purchase.findAll({
       where,
-      include: purchaseIncludes(scope.companyId, scope.localId),
+      include: purchaseIncludes(scope.companyId),
       order: [['createdAt', 'DESC']],
     });
   }
@@ -34,7 +34,7 @@ export class PurchaseRepository {
         companyId: scope.companyId,
         ...(scope.localId ? { localId: scope.localId } : {}),
       },
-      include: purchaseIncludes(scope.companyId, scope.localId),
+      include: purchaseIncludes(scope.companyId),
       transaction,
     });
   }

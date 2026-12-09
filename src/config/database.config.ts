@@ -17,6 +17,7 @@ import { SaleDetail } from '../models/sale-detail.model';
 import { SupportAccount } from '../models/support-account.model';
 import { SupportActivity } from '../models/support-activity.model';
 import { PaymentAttempt } from '../models/payment-attempt.model';
+import { AuditEvent } from '../models/audit-event.model';
 
 export const sequelize = new Sequelize({
   dialect: 'postgres',
@@ -52,6 +53,7 @@ export const sequelize = new Sequelize({
     SupportAccount,
     SupportActivity,
     PaymentAttempt,
+    AuditEvent,
   ],
   define: {
     underscored: true,

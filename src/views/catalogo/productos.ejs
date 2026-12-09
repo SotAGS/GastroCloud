@@ -5,20 +5,20 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character
 const localOptions = (selectedId) => (locals || []).map((local) =>
   `<option value="${escapeHtml(local.id)}" ${local.id === selectedId ? 'selected' : ''}>${escapeHtml(local.name)}</option>`
 ).join('');
-const categoryOptions = (localId, selectedId, activeOnly) => (categories || [])
-  .filter((category) => category.localId === localId && (!activeOnly || category.isActive))
-  .map((category) => `<option value="${escapeHtml(category.id)}" ${category.id === selectedId ? 'selected' : ''} ${!category.isActive ? 'disabled' : ''}>${escapeHtml(category.name)}${category.isActive ? '' : ' (inactiva)'}</option>`)
+const categoryOptions = (selectedId, activeOnly) => (categories || [])
+  .filter((category) => !activeOnly || category.isActive)
+  .map((category) => `<option value="${escapeHtml(category.id)}" ${category.id === selectedId ? 'selected' : ''} ${!category.isActive ? 'disabled' : ''}>${escapeHtml(category.name)} (${escapeHtml(category.local?.name || '')})${category.isActive ? '' : ' (inactiva)'}</option>`)
   .join('');
 const activeCategoryOptions = (categories || []).filter((category) => category.isActive)
-  .map((category) => `<option value="${escapeHtml(category.id)}" data-local-id="${escapeHtml(category.localId)}">${escapeHtml(category.name)}</option>`)
+  .map((category) => `<option value="${escapeHtml(category.id)}">${escapeHtml(category.name)} (${escapeHtml(category.local?.name || '')})</option>`)
   .join('');
 %>
 <%- include('../layouts/app-shell', {
   title: 'Productos',
   body: `
-    <section class="panel-card mb-3">
+    <section class="panel-card mb-3" id="nuevo-producto">
       <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2 class="section-title">Catálogo por sucursal</h2>
+        <h2 class="section-title">Catálogo de la empresa</h2>
         <div class="d-flex gap-2">
           <a class="btn btn-sm btn-outline-light" href="/catalogo/categorias">Categorías</a>
           <a class="btn btn-sm btn-outline-light" href="/catalogo/proveedores">Proveedores</a>
@@ -26,10 +26,10 @@ const activeCategoryOptions = (categories || []).filter((category) => category.i
       </div>
       <h3 class="section-title h5">Nuevo producto</h3>
       ${
-        locals.length && categories.some((category) => category.isActive && locals.some((local) => local.id === category.localId))
+        locals.length && categories.some((category) => category.isActive)
           ? `
             <form method="post" action="/catalogo/productos" class="row g-2 align-items-end mb-4">
-              <div class="col-md-3"><label class="form-label">Sucursal</label><select class="form-select" name="localId" id="new-product-local" required>${localOptions(user?.localId || locals[0].id)}</select></div>
+              <div class="col-md-3"><label class="form-label">Sucursal del stock inicial</label><select class="form-select" name="localId" required>${localOptions(user?.localId || locals[0].id)}</select></div>
               <div class="col-md-3"><label class="form-label">Categoría</label><select class="form-select" name="categoryId" id="new-product-category" required><option value="">Seleccionar</option>${activeCategoryOptions}</select></div>
               <div class="col-md-3"><label class="form-label">Nombre</label><input class="form-control" name="name" maxlength="120" required /></div>
               <div class="col-md-3"><label class="form-label">Código SKU</label><input class="form-control" name="sku" maxlength="40" /></div>
@@ -40,20 +40,19 @@ const activeCategoryOptions = (categories || []).filter((category) => category.i
               <div class="col-12"><button class="btn btn-light" type="submit">Crear producto</button><small class="text-light-emphasis ms-2">El stock inicial se registra como movimiento.</small></div>
             </form>
           `
-          : '<p class="alert alert-info">Crea una categoría activa para poder agregar productos.</p>'
+          : `<div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2"><span>${locals.length ? 'Para crear productos, primero agrega una categoría activa.' : 'Esta cuenta todavía no tiene una sucursal activa.'}</span><a class="btn btn-sm btn-primary" href="/catalogo/categorias">Crear categoría</a></div>`
       }
       <div class="table-responsive">
         <table class="table table-dark table-hover align-middle">
-          <thead><tr><th>Producto</th><th>Sucursal</th><th>Categoría</th><th>Precio</th><th>Stock</th><th>Estado</th><th>Acciones</th></tr></thead>
+          <thead><tr><th>Producto</th><th>Categoría</th><th>Precio</th><th>Stock de mi sucursal</th><th>Estado</th><th>Acciones</th></tr></thead>
           <tbody>
             ${(products || []).map((product) => {
-              const stock = (product.stocks || []).find((item) => item.localId === product.localId);
+              const stock = (product.stocks || []).find((item) => item.localId === user.localId);
               const id = escapeHtml(product.id);
-              const productCategories = categoryOptions(product.localId, product.categoryId, false);
+              const productCategories = categoryOptions(product.categoryId, false);
               return `
                 <tr>
                   <td>${escapeHtml(product.name)}<small class="d-block text-light-emphasis">${escapeHtml(product.sku || '')}</small></td>
-                  <td>${escapeHtml(product.local?.name || 'Sin asignación')}</td>
                   <td>${escapeHtml(product.category?.name || '—')}</td>
                   <td>$ ${Number(product.salePrice).toFixed(2)}</td>
                   <td>${Number(stock?.currentQuantity || 0).toFixed(3)} ${escapeHtml(product.unit)}</td>
@@ -63,7 +62,7 @@ const activeCategoryOptions = (categories || []).filter((category) => category.i
                       <summary class="btn btn-sm btn-outline-light">Editar</summary>
                       <form method="post" action="/catalogo/productos/${id}" class="row g-2 mt-2">
                         <input type="hidden" name="_method" value="PUT" />
-                        <input type="hidden" name="localId" value="${escapeHtml(product.localId)}" />
+                        <input type="hidden" name="localId" value="${escapeHtml(user.localId)}" />
                         <div class="col-md-4"><label class="form-label">Categoría</label><select class="form-select" name="categoryId" required>${productCategories}</select></div>
                         <div class="col-md-4"><label class="form-label">Nombre</label><input class="form-control" name="name" value="${escapeHtml(product.name)}" maxlength="120" required /></div>
                         <div class="col-md-4"><label class="form-label">Código SKU</label><input class="form-control" name="sku" value="${escapeHtml(product.sku || '')}" maxlength="40" /></div>
@@ -91,20 +90,5 @@ const activeCategoryOptions = (categories || []).filter((category) => category.i
         </table>
       </div>
     </section>
-    <script>
-      (function () {
-        var locals = document.getElementById('new-product-local');
-        var categories = document.getElementById('new-product-category');
-        if (!locals || !categories) return;
-        function refreshCategories() {
-          Array.from(categories.options).forEach(function (option) {
-            if (option.value) option.hidden = option.dataset.localId !== locals.value;
-          });
-          categories.value = '';
-        }
-        locals.addEventListener('change', refreshCategories);
-        refreshCategories();
-      })();
-    </script>
   `
 }) %>

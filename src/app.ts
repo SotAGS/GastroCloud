@@ -14,6 +14,12 @@ import { loadNavigationPermissions } from './middlewares/permission.middleware';
 export const createApp = () => {
   const app = express();
 
+  const proxyHops = process.env.TRUST_PROXY_HOPS ?? '0';
+  if (!/^(?:[0-9]|1[0-6])$/.test(proxyHops)) {
+    throw new Error('TRUST_PROXY_HOPS debe ser un entero entre 0 y 16.');
+  }
+  app.set('trust proxy', Number(proxyHops));
+
   configureViews(app);
 
   app.use(express.urlencoded({ extended: true }));

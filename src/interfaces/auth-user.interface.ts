@@ -1,5 +1,6 @@
 export interface AuthUser {
   id: string;
+  authVersion?: number;
   roleId: string;
   fullName: string;
   role: string;

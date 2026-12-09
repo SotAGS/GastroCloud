@@ -9,6 +9,7 @@ import { BootstrapSecurityService } from './bootstrap-security.service';
 
 export interface RegisterCompanyInput {
   email: string;
+  recoveryEmail: string;
   password: string;
   companyName: string;
   localName?: string;
@@ -19,10 +20,11 @@ export class AccountService {
     const companyName = payload.companyName.trim();
     const localName = (payload.localName ?? 'Sucursal principal').trim() || 'Sucursal principal';
     const email = payload.email.trim().toLowerCase();
+    const recoveryEmail = payload.recoveryEmail.trim().toLowerCase();
     const password = payload.password;
     const username = `cuenta-${crypto.randomUUID()}`;
 
-    if (!companyName || !email || !password) {
+    if (!companyName || !email || !recoveryEmail || recoveryEmail === email || !password) {
       throw new HttpError(400, 'Todos los campos obligatorios deben completarse.');
     }
 
@@ -73,6 +75,7 @@ export class AccountService {
           fullName: 'Administrador de empresa',
           username,
           email,
+          recoveryEmail,
           passwordHash,
           roleId: role.id,
           companyId: company.id,

@@ -20,7 +20,7 @@ export class BusinessIntelligenceService {
       where: scope.localId ? { localId: scope.localId } : { localId: { [Op.ne]: null } },
       include: [{
         association: 'product',
-        where: { companyId: scope.companyId, ...(scope.localId ? { localId: scope.localId } : {}) },
+        where: { companyId: scope.companyId },
         required: true,
       }],
       order: [['updatedAt', 'DESC']],

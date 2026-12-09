@@ -18,18 +18,20 @@
     <% } %>
     <% if (canNavigate('catalog:read')) { %>
       <a href="/catalogo/productos">Catálogo</a>
+      <% if (canNavigate('catalog:manage-suppliers')) { %><a href="/catalogo/proveedores">Proveedores</a><% } %>
     <% } %>
     <% if ((supportMode || user?.subscriptionPlan === 'PREMIUM') && canNavigate('reportes:view')) { %>
       <a href="/reportes">Reportes</a>
     <% } %>
     <% if (canNavigate('reportes:view')) { %>
       <a href="/reportes/soporte">Actividad de soporte</a>
+      <a href="/reportes/auditoria">Auditoría de accesos</a>
     <% } %>
     <% if ((supportMode || user?.subscriptionPlan === 'PREMIUM' || user?.role === 'ADMIN') && canNavigate('seguridad:view')) { %>
       <a href="/seguridad/usuarios">Seguridad y roles</a>
     <% } %>
     <% if (user?.role === 'ADMIN' && !supportMode) { %>
-      <% if (!isProduction) { %><a href="/planes">Mi plan</a><% } %>
+      <a href="/planes">Mi plan</a>
       <a href="/empresa">Mi empresa</a>
     <% } %>
   </nav>

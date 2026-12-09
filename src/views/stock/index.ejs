@@ -2,7 +2,10 @@
   title: 'Stock',
   body: `
     <section class="panel-card">
-      <h2 class="section-title mb-3">Stock actual</h2>
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div><h2 class="section-title mb-1">Stock actual</h2><p class="text-light-emphasis mb-0">Las cantidades se controlan por sucursal.</p></div>
+        <div class="d-flex gap-2"><a class="btn btn-light" href="/catalogo/productos#nuevo-producto">Crear producto</a><a class="btn btn-outline-light" href="/catalogo/proveedores">Proveedores</a></div>
+      </div>
       <div class="table-responsive">
         <table class="table table-dark table-hover align-middle">
           <thead>

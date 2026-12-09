@@ -14,9 +14,34 @@ import {
   updateUserValidator,
 } from '../validators/security.validator';
 import { handleValidation } from '../middlewares/validation.middleware';
+import { env } from '../config/env.config';
+import { hasSameOrigin } from '../utils/request-origin.util';
+import { HttpError } from '../utils/http-error.util';
 
 const router = Router();
 const securityController = new SecurityController();
+
+const requireRecoveryUpdateOrigin = (req: Request, _res: Response, next: NextFunction): void => {
+  if (req.session.user?.role !== UserRole.ADMIN || req.body.recoveryEmail === undefined) {
+    next();
+    return;
+  }
+  if (env.recovery.baseUrl) {
+    try {
+      if (req.get('origin') === new URL(env.recovery.baseUrl).origin) {
+        next();
+        return;
+      }
+    } catch {
+      next(new HttpError(503, 'La URL pública está configurada incorrectamente.'));
+      return;
+    }
+  } else if (hasSameOrigin(req)) {
+    next();
+    return;
+  }
+  next(new HttpError(403, 'La solicitud no tiene un origen válido.'));
+};
 
 const requirePremiumOrCompanyAdmin = (req: Request, res: Response, next: NextFunction): void => {
   if (
@@ -61,6 +86,7 @@ router.put(
   '/usuarios/:id',
   requireAuth,
   requirePermission('seguridad:manage-users'),
+  requireRecoveryUpdateOrigin,
   updateUserValidator,
   handleValidation,
   (req: Request, res: Response, next: NextFunction) => securityController.updateUser(req, res, next),

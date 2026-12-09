@@ -50,6 +50,7 @@ export class SecurityController {
           fullName: String(req.body.fullName ?? ''),
           username: String(req.body.username ?? ''),
           email: String(req.body.email ?? ''),
+          recoveryEmail: String(req.body.recoveryEmail ?? ''),
           password: String(req.body.password ?? ''),
           roleId: String(req.body.roleId ?? ''),
           companyId: String(req.body.companyId ?? req.session.user?.companyId ?? ''),
@@ -71,6 +72,7 @@ export class SecurityController {
             fullName: String(req.body.fullName ?? ''),
             username: String(req.body.username ?? ''),
             email: String(req.body.email ?? ''),
+            recoveryEmail: String(req.body.recoveryEmail ?? ''),
             roleId: String(req.body.roleId ?? ''),
             localId: String(req.body.localId ?? ''),
             isActive: req.body.isActive === 'on',
@@ -90,6 +92,7 @@ export class SecurityController {
         fullName: String(req.body.fullName ?? ''),
         username: String(req.body.username ?? ''),
         email: String(req.body.email ?? ''),
+        recoveryEmail: req.body.recoveryEmail === undefined ? undefined : String(req.body.recoveryEmail),
         roleId: String(req.body.roleId ?? ''),
         localId: String(req.body.localId ?? ''),
         isActive: req.body.isActive === 'on',
@@ -198,6 +201,9 @@ export class SecurityController {
       }
 
       user.passwordHash = await bcrypt.hash('empleado123', 10);
+      user.resetTokenHash = null;
+      user.resetExpiresAt = null;
+      user.resetRequestedAt = null;
       user.isActive = true;
       await user.save();
 

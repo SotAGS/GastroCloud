@@ -68,7 +68,7 @@ export class SaleService {
     }
 
     return sequelize.transaction(async (transaction) => {
-      const activeProducts = await this.productRepository.findActiveByIds(productIds, scope.companyId, localId, transaction);
+      const activeProducts = await this.productRepository.findActiveByIds(productIds, scope.companyId, transaction);
       if (activeProducts.length !== productIds.length) {
         throw new HttpError(404, 'Uno o más productos no están disponibles en esta empresa y sucursal.');
       }

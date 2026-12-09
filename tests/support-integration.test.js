@@ -169,9 +169,16 @@ test('soporte entra en una empresa con auditoría y no puede modificarla', {
     assert.equal(response.status, 302);
     response = await support('/soporte/cuentas', {
       method: 'POST',
-      body: { fullName: 'Soporte dos', username: 'test_support_two', email: 'support_two@example.test', password: 'strong-test-password' },
+      body: { fullName: 'Soporte dos', username: 'test_support_two', email: 'support_two@example.test', recoveryEmail: 'support_two_backup@example.test', password: 'strong-test-password' },
     });
     assert.equal(response.status, 302);
+    const newSupport = await User.findOne({ where: { username: 'test_support_two' } });
+    response = await support(`/soporte/cuentas/${newSupport.id}/recuperacion`, {
+      method: 'POST', body: { recoveryEmail: 'new_support_backup@example.test' },
+    });
+    assert.equal(response.status, 302);
+    await newSupport.reload();
+    assert.equal(newSupport.recoveryEmail, 'new_support_backup@example.test');
     const supportTwo = browser();
     response = await supportTwo('/auth/login', {
       method: 'POST', body: { usernameOrEmail: 'test_support_two', password: 'strong-test-password' },
@@ -300,7 +307,7 @@ test('soporte entra en una empresa con auditoría y no puede modificarla', {
       method: 'POST',
       body: {
         companyName: 'Empresa nueva', localName: 'Principal',
-        email: 'owner_new@example.test', password: '1',
+        email: 'owner_new@example.test', recoveryEmail: 'owner_backup@example.test', password: '1',
       },
     });
     assert.equal(response.status, 302);
@@ -327,6 +334,7 @@ test('soporte entra en una empresa con auditoría y no puede modificarla', {
         fullName: 'Usuario adicional',
         username: 'new_employee',
         email: 'owner_new@example.test',
+        recoveryEmail: 'employee_backup@example.test',
         password: 'temporary-password',
         roleId: employeeRole.id,
         localId: registered.localId,
@@ -344,7 +352,7 @@ test('soporte entra en una empresa con auditoría y no puede modificarla', {
     response = await publicUser('/seguridad/usuarios', {
       method: 'POST',
       body: {
-        fullName: 'Usuario adicional', username: 'new_employee', email: 'legacy@example.test',
+        fullName: 'Usuario adicional', username: 'new_employee', email: 'legacy@example.test', recoveryEmail: 'employee_backup@example.test',
         password: '1', roleId: employeeRole.id, localId: registered.localId, isActive: 'on',
       },
     });
@@ -356,6 +364,7 @@ test('soporte entra en una empresa con auditoría y no puede modificarla', {
         fullName: 'Usuario adicional',
         username: 'new_employee',
         email: 'new_employee@example.test',
+        recoveryEmail: 'employee_backup@example.test',
         password: '1',
         roleId: employeeRole.id,
         localId: registered.localId,
@@ -369,6 +378,7 @@ test('soporte entra en una empresa con auditoría y no puede modificarla', {
         fullName: 'Usuario excedido',
         username: 'extra_employee',
         email: 'extra_employee@example.test',
+        recoveryEmail: 'extra_backup@example.test',
         password: '1',
         roleId: employeeRole.id,
         localId: registered.localId,

@@ -36,7 +36,7 @@ export class PurchaseService {
       throw new HttpError(403, 'La cuenta no tiene una sucursal asignada para registrar compras.');
     }
 
-    await this.validateCreatePayload(payload, scope.companyId, localId);
+    await this.validateCreatePayload(payload, scope.companyId);
 
     const subtotal = payload.details.reduce((sum, item) => sum + item.quantity * item.unitCost, 0);
 
@@ -74,7 +74,7 @@ export class PurchaseService {
           throw new HttpError(409, 'No se puede recibir una compra sin detalles');
         }
         if (purchase.details.some(
-          (detail) => detail.product?.companyId !== scope.companyId || detail.product?.localId !== purchase.localId,
+          (detail) => detail.product?.companyId !== scope.companyId || !detail.product?.localId,
         )) {
           throw new HttpError(409, 'La compra contiene productos sin una asignación válida a su sucursal.');
         }
@@ -112,7 +112,7 @@ export class PurchaseService {
     }
   }
 
-  private async validateCreatePayload(payload: CreatePurchaseDto, companyId: string, localId: string): Promise<void> {
+  private async validateCreatePayload(payload: CreatePurchaseDto, companyId: string): Promise<void> {
     const supplier = await this.supplierRepository.findActiveById(payload.supplierId, companyId);
     if (!supplier) {
       throw new HttpError(404, 'Proveedor inexistente o inactivo');
@@ -128,7 +128,7 @@ export class PurchaseService {
     }
 
     const productIds = [...new Set(payload.details.map((item) => item.productId))];
-    const count = await this.productRepository.countActiveByIds(productIds, companyId, undefined, localId);
+    const count = await this.productRepository.countActiveByIds(productIds, companyId);
     if (count !== productIds.length) {
       throw new HttpError(404, 'Uno o mas productos no existen o estan inactivos');
     }

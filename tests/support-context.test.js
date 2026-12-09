@@ -4,14 +4,14 @@ const { supportContext } = require('../dist/middlewares/support.middleware.js');
 const { SupportAccount, SupportActivity, Company } = require('../dist/models');
 const envConfig = require('../dist/config/env.config');
 
-async function exercise({ method = 'GET', origin = 'http://localhost:3000', account = true, auditError = false, missingClient = false, oldSession = false, mustChangePassword = false, production = false, path = '/catalogo/productos' } = {}) {
+async function exercise({ method = 'GET', origin = 'http://localhost:3000', account = true, auditError = false, missingClient = false, oldSession = false, mustChangePassword = false, production = false, authVersion = 0, path = '/catalogo/productos' } = {}) {
   const originals = [SupportAccount.findByPk, SupportActivity.create, Company.findByPk];
   const originalProduction = envConfig.isProduction;
   envConfig.isProduction = production;
   const events = [];
   SupportAccount.findByPk = async () => account ? {
     canManageSupport: false,
-    user: { isActive: true, companyId: 'gc', username: 'support' },
+    user: { isActive: true, companyId: 'gc', username: 'support', authVersion },
   } : null;
   SupportActivity.create = async (event) => {
     if (auditError) throw new Error('audit unavailable');
@@ -99,6 +99,12 @@ test('una cuenta de soporte revocada pierde acceso inmediatamente', async () => 
   const result = await exercise({ account: false });
   assert.equal(result.status, 403);
   assert.equal(result.nextCalled, false);
+});
+
+test('una sesión de soporte anterior al restablecimiento queda invalidada', async () => {
+  const result = await exercise({ authVersion: 1 });
+  assert.equal(result.destroyed, true);
+  assert.equal(result.status, 403);
 });
 
 test('una petición de otro origen no puede efectuar acciones de soporte', async () => {

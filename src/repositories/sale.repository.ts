@@ -3,11 +3,11 @@ import { Product, Sale, SaleDetail } from '../models';
 import { SaleStatus } from '../enums/sale-status.enum';
 import { TenantScope } from '../utils/tenant-scope.util';
 
-const saleIncludes = (companyId: string, localId?: string | null): Includeable[] => [
+const saleIncludes = (companyId: string): Includeable[] => [
   {
     model: SaleDetail,
     as: 'details',
-    include: [{ model: Product, where: { companyId, ...(localId ? { localId } : {}) }, required: false }],
+    include: [{ model: Product, where: { companyId }, required: false }],
   },
 ];
 
@@ -18,7 +18,7 @@ export class SaleRepository {
         companyId: scope.companyId,
         ...(scope.localId ? { localId: scope.localId } : {}),
       },
-      include: saleIncludes(scope.companyId, scope.localId),
+      include: saleIncludes(scope.companyId),
       order: [['soldAt', 'DESC']],
     });
   }
@@ -30,7 +30,7 @@ export class SaleRepository {
         companyId: scope.companyId,
         ...(scope.localId ? { localId: scope.localId } : {}),
       },
-      include: saleIncludes(scope.companyId, scope.localId),
+      include: saleIncludes(scope.companyId),
       transaction,
     };
     if (lockForUpdate) {

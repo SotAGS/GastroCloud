@@ -49,6 +49,7 @@ export class AuthService {
 
     return {
       id: user.id,
+      authVersion: user.authVersion ?? 0,
       roleId: user.roleId,
       fullName: user.fullName,
       role: user.role?.name ?? 'EMPLEADO',

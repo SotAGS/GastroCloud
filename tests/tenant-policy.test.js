@@ -172,7 +172,8 @@ test('el menú muestra solo rutas permitidas por rol y plan', async () => {
 
     const adminProduction = await menu({ role: 'ADMIN', permissions: [], subscriptionPlan: 'FREEMIUM' }, false, true);
     assert.match(adminProduction, /href="\/seguridad\/usuarios"/);
-    assert.doesNotMatch(adminProduction, /href="\/compras"|href="\/planes"/);
+    assert.doesNotMatch(adminProduction, /href="\/compras"/);
+    assert.match(adminProduction, /href="\/planes"/);
 
     const support = await menu({ role: 'ADMIN', permissions: [], subscriptionPlan: 'FREEMIUM' }, true);
     assert.match(support, /href="\/compras"/);

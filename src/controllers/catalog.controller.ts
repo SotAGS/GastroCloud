@@ -8,7 +8,7 @@ export class CatalogController {
     try {
       const [products, categories, locals] = await Promise.all([
         this.catalogService.listProducts(req.session.user!),
-        this.catalogService.listCategories(req.session.user!),
+        this.catalogService.listProductCategories(req.session.user!),
         this.catalogService.listBranches(req.session.user!),
       ]);
       res.render('catalogo/productos', { products, categories, locals, user: req.session.user, error: null });

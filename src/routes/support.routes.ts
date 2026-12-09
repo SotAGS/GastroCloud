@@ -34,6 +34,9 @@ router.post('/cambiar-clave', async (req, res, next) => {
       throw new HttpError(403, 'La contraseña actual no es correcta.');
     }
     user.passwordHash = await bcrypt.hash(password, 10);
+    user.resetTokenHash = null;
+    user.resetExpiresAt = null;
+    user.resetRequestedAt = null;
     await user.save();
     req.session.support!.mustChangePassword = false;
     req.session.save((error) => {
@@ -133,6 +136,8 @@ router.post(
   body('fullName').trim().notEmpty().isLength({ max: 120 }),
   body('username').trim().matches(/^[a-zA-Z0-9._-]{1,50}$/),
   body('email').trim().isEmail().normalizeEmail().isLength({ max: 120 }),
+  body('recoveryEmail').trim().isEmail().isLength({ max: 120 })
+    .custom((value, { req }) => value.toLowerCase() !== String(req.body.email).toLowerCase()),
   body('password').isLength({ min: 12, max: 72 }),
   async (req, res, next) => {
     try {
@@ -157,11 +162,38 @@ router.post(
           fullName: req.body.fullName,
           username: req.body.username,
           email: req.body.email,
+          recoveryEmail: req.body.recoveryEmail.toLowerCase(),
           passwordHash,
           isActive: true,
         }, { transaction });
         await SupportAccount.create({ userId: user.id, canManageSupport: false }, { transaction });
       });
+      res.redirect('/soporte');
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.post('/cuentas/:id/recuperacion',
+  param('id').isUUID(),
+  body('recoveryEmail').trim().isEmail().isLength({ max: 120 }),
+  async (req, res, next) => {
+    try {
+      const support = req.session.support!;
+      if (!support.canManageSupport || support.targetCompanyId) {
+        throw new HttpError(403, 'Solo un administrador de GastroCloud puede modificar cuentas de soporte.');
+      }
+      if (!validationResult(req).isEmpty()) throw new HttpError(400, 'Correo de recuperación inválido.');
+      const account = await SupportAccount.findByPk(String(req.params?.id ?? ''), {
+        include: [{ model: User, where: { companyId: support.homeCompanyId }, required: true }],
+      });
+      if (!account) throw new HttpError(404, 'Cuenta de soporte no encontrada.');
+      const recoveryEmail = String(req.body.recoveryEmail).toLowerCase();
+      if (recoveryEmail === account.user.email.toLowerCase()) {
+        throw new HttpError(400, 'El correo de recuperación debe ser distinto del correo principal.');
+      }
+      await account.user.update({ recoveryEmail, resetTokenHash: null, resetExpiresAt: null, resetRequestedAt: null });
       res.redirect('/soporte');
     } catch (error) {
       next(error);

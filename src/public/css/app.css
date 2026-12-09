@@ -171,6 +171,18 @@ body {
   gap: 12px;
 }
 
+.recovery-form input,
+.recovery-form button {
+  border: 1px solid #9ab5cf;
+  border-radius: 6px;
+  font: inherit;
+  padding: 10px;
+}
+
+.recovery-form button {
+  cursor: pointer;
+}
+
 .table-dark {
   --bs-table-bg: transparent;
 }

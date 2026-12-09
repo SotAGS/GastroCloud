@@ -1,8 +1,9 @@
-import { Op, col, fn } from 'sequelize';
+import { Op, col, fn, QueryTypes } from 'sequelize';
 import { PurchaseStatus } from '../enums/purchase-status.enum';
 import { SaleStatus } from '../enums/sale-status.enum';
 import { AuthUser } from '../interfaces/auth-user.interface';
 import { InventoryMovement, Local, Product, Purchase, Sale, Stock } from '../models';
+import { sequelize } from '../config/database.config';
 import { getTenantScope } from '../utils/tenant-scope.util';
 
 export class ReportService {
@@ -61,11 +62,26 @@ export class ReportService {
         InventoryMovement.count({ include: [{ model: Product, where: { companyId }, attributes: [] }] }),
       ]);
 
-    const locals = await Local.findAll({
+    const [locals, bestSellingProducts, stockByLocal] = await Promise.all([Local.findAll({
       where: { companyId },
       attributes: ['id', 'name'],
       order: [['name', 'ASC']],
-    });
+    }),
+    sequelize.query<{ productId: string; name: string; unit: string; quantity: string; total: string }>(
+      `SELECT p.id AS "productId", p.name, p.unit, SUM(sd.quantity)::text AS quantity, SUM(sd.line_total)::text AS total
+       FROM sale_detail sd JOIN sale s ON s.id = sd.sale_id JOIN product p ON p.id = sd.product_id
+       WHERE s.company_id = :companyId AND s.status = :status
+       GROUP BY p.id, p.name, p.unit ORDER BY SUM(sd.quantity) DESC LIMIT 10`,
+      { replacements: { companyId, status: SaleStatus.COMPLETED }, type: QueryTypes.SELECT },
+    ),
+    Stock.findAll({
+      attributes: ['localId', 'productId', 'currentQuantity'],
+      include: [
+        { model: Product, where: { companyId }, attributes: ['id', 'name', 'unit'] },
+        { model: Local, where: { companyId }, attributes: ['id', 'name'] },
+      ],
+      order: [['localId', 'ASC'], ['productId', 'ASC']],
+    })]);
     const localTotalsById = new Map(
       localTotals.map((row) => [
         String(row.get('localId')),
@@ -91,6 +107,16 @@ export class ReportService {
         const total = localTotalsById.get(local.id);
         return { name: local.name, total: Number(total?.total ?? 0), count: Number(total?.count ?? 0) };
       }),
+      bestSellingProducts: bestSellingProducts.map((row) => ({
+        ...row,
+        quantity: Number(row.quantity),
+        total: Number(row.total),
+      })),
+      stockByLocal: stockByLocal.map((stock) => ({
+        local: stock.local,
+        product: stock.product,
+        quantity: Number(stock.currentQuantity),
+      })),
       recentSales,
       lowStock,
       movementCount,

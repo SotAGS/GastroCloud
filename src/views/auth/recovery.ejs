@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Recuperar contraseña | GastroCloud</title>
+    <link rel="stylesheet" href="/css/app.css" />
+  </head>
+  <body class="login-body">
+    <main class="login-card">
+      <h1>Recuperar contraseña</h1>
+      <% if (error) { %><p role="alert"><%= error %></p><% } %>
+      <% if (mode === 'request') { %>
+        <p>Ingresa tu usuario o correo principal. Si la cuenta tiene un correo secundario, enviaremos allí un enlace.</p>
+        <form method="post" action="/auth/recuperar" class="login-form recovery-form">
+          <label for="identifier">Usuario o correo principal</label>
+          <input id="identifier" class="form-control" name="identifier" maxlength="120" required />
+          <button type="submit">Enviar enlace</button>
+        </form>
+      <% } else if (mode === 'sent') { %>
+        <p>Si la cuenta está habilitada y tiene un correo secundario, enviaremos un enlace de recuperación. Si no llega, revisa el correo no deseado o contacta al administrador.</p>
+      <% } else { %>
+        <p>El enlace es de un solo uso y vence a los 30 minutos.</p>
+        <form method="post" action="/auth/restablecer" class="login-form recovery-form">
+          <input type="hidden" name="token" id="token" value="<%= token %>" />
+          <label for="password">Nueva contraseña (mínimo 8 caracteres; soporte, 12)</label>
+          <input id="password" class="form-control" type="password" name="password" minlength="8" autocomplete="new-password" required />
+          <label for="confirmPassword">Repetir contraseña</label>
+          <input id="confirmPassword" class="form-control" type="password" name="confirmPassword" minlength="8" autocomplete="new-password" required />
+          <button type="submit">Guardar contraseña</button>
+        </form>
+        <script>
+          const token = document.getElementById('token');
+          if (location.hash) {
+            token.value = location.hash.slice(1);
+            history.replaceState(null, '', location.pathname);
+          }
+        </script>
+      <% } %>
+      <p><a href="/auth/login">Volver al inicio de sesión</a></p>
+    </main>
+  </body>
+</html>

@@ -7,6 +7,7 @@ import {
   BelongsTo,
   HasMany,
 } from 'sequelize-typescript';
+import { Op } from 'sequelize';
 import { Category } from './category.model';
 import { Stock } from './stock.model';
 import { PurchaseDetail } from './purchase-detail.model';
@@ -19,8 +20,8 @@ import { Local } from './local.model';
   timestamps: true,
   paranoid: true,
   indexes: [
-    { name: 'product_local_sku_uq', unique: true, fields: ['local_id', 'sku'] },
-    { name: 'product_local_name_normalized_uq', unique: true, fields: ['local_id', 'name_normalized'] },
+    { name: 'product_company_sku_uq', unique: true, fields: ['company_id', 'sku'], where: { local_id: { [Op.ne]: null } } },
+    { name: 'product_company_name_normalized_uq', unique: true, fields: ['company_id', 'name_normalized'], where: { local_id: { [Op.ne]: null } } },
   ],
 })
 export class Product extends Model {

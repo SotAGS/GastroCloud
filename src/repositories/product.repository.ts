@@ -2,16 +2,16 @@ import { Op, Transaction } from 'sequelize';
 import { Product } from '../models';
 
 export class ProductRepository {
-  async countActiveByIds(ids: string[], companyId: string, transaction?: Transaction, localId?: string): Promise<number> {
+  async countActiveByIds(ids: string[], companyId: string, transaction?: Transaction): Promise<number> {
     return Product.count({
-      where: { id: { [Op.in]: ids }, companyId, ...(localId ? { localId } : {}), isActive: true },
+      where: { id: { [Op.in]: ids }, companyId, localId: { [Op.not]: null }, isActive: true },
       transaction,
     });
   }
 
   async listAvailableForSale(companyId: string, localId: string): Promise<Product[]> {
     return Product.findAll({
-      where: { companyId, localId, isActive: true },
+      where: { companyId, localId: { [Op.not]: null }, isActive: true },
       include: [
         {
           association: 'stocks',
@@ -23,9 +23,9 @@ export class ProductRepository {
     });
   }
 
-  async findActiveByIds(ids: string[], companyId: string, localId: string, transaction: Transaction): Promise<Product[]> {
+  async findActiveByIds(ids: string[], companyId: string, transaction: Transaction): Promise<Product[]> {
     return Product.findAll({
-      where: { id: { [Op.in]: ids }, companyId, localId, isActive: true },
+      where: { id: { [Op.in]: ids }, companyId, localId: { [Op.not]: null }, isActive: true },
       order: [['id', 'ASC']],
       transaction,
       lock: transaction.LOCK.UPDATE,

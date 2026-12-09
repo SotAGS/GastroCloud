@@ -22,6 +22,14 @@ export const env = {
     openAiModel: process.env.OPENAI_MODEL ?? 'gpt-4o-mini',
   },
   mercadoPagoTestAccessToken: process.env.MERCADOPAGO_TEST_ACCESS_TOKEN ?? '',
+  recovery: {
+    baseUrl: process.env.PUBLIC_BASE_URL ?? '',
+    host: process.env.SMTP_HOST ?? '',
+    port: toNumber(process.env.SMTP_PORT, 587),
+    user: process.env.SMTP_USER ?? '',
+    password: process.env.SMTP_PASSWORD ?? '',
+    from: process.env.SMTP_FROM ?? '',
+  },
   db: {
     host: process.env.DB_HOST ?? 'localhost',
     port: toNumber(process.env.DB_PORT, 5432),

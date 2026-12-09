@@ -15,3 +15,4 @@ export { SaleDetail } from './sale-detail.model';
 export { SupportAccount } from './support-account.model';
 export { SupportActivity } from './support-activity.model';
 export { PaymentAttempt } from './payment-attempt.model';
+export { AuditEvent } from './audit-event.model';
