@@ -45,12 +45,10 @@ body {
   width: 42px;
   height: 42px;
   border-radius: 12px;
-  background: linear-gradient(145deg, #26d6c2, #0ea5a0);
-  color: #042220;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 800;
+  background: #fff;
+  padding: 3px;
+  object-fit: contain;
+  flex: 0 0 auto;
 }
 
 .brand-title {
@@ -95,10 +93,20 @@ body {
   margin-bottom: 22px;
 }
 
-.topbar-title {
-  margin: 0;
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: 1.5rem;
+.topbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.topbar-logo {
+  width: 58px;
+  height: 58px;
+  flex: 0 0 auto;
+  object-fit: contain;
+  background: #fff;
+  border-radius: 14px;
+  padding: 4px;
 }
 
 .topbar-subtitle {
@@ -164,6 +172,32 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 20px;
   padding: 28px;
+}
+
+.auth-brand-logo {
+  display: block;
+  width: 92px;
+  height: 92px;
+  object-fit: contain;
+  background: #fff;
+  border-radius: 18px;
+  padding: 7px;
+  margin-bottom: 10px;
+}
+
+.support-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.support-brand-logo {
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+  background: #fff;
+  border-radius: 14px;
+  padding: 4px;
 }
 
 .login-form {
@@ -302,6 +336,12 @@ body {
     height: 38px;
   }
 
+  .topbar-logo,
+  .support-brand-logo {
+    width: 48px;
+    height: 48px;
+  }
+
   .menu-nav a {
     padding: 8px 10px;
   }
@@ -317,8 +357,12 @@ body {
     margin-bottom: 16px;
   }
 
-  .topbar-title {
-    font-size: 1.3rem;
+  .topbar-brand {
+    gap: 10px;
+  }
+
+  .topbar-subtitle {
+    font-size: 0.92rem;
   }
 
   .topbar-actions {
