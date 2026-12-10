@@ -1,9 +1,11 @@
-import { Transaction } from 'sequelize';
+import { Op, Transaction } from 'sequelize';
 import { InventoryMovementType, InventoryOriginType } from '../enums/inventory-movement.enum';
-import { PurchaseDetail } from '../models';
 import { StockRepository } from '../repositories/stock.repository';
 import { InventoryMovementRepository } from '../repositories/inventory-movement.repository';
-import { TenantScope } from '../utils/tenant-scope.util';
+import { AuthUser } from '../interfaces/auth-user.interface';
+import { Product, Stock } from '../models';
+import { HttpError } from '../utils/http-error.util';
+import { getTenantScope, TenantScope } from '../utils/tenant-scope.util';
 
 export class StockService {
   private readonly stockRepository = new StockRepository();
@@ -11,12 +13,13 @@ export class StockService {
 
   async increaseFromPurchase(
     purchaseId: string,
-    details: PurchaseDetail[],
+    details: Array<{ productId: string; quantity: number }>,
     actorUserId: string,
     localId: string,
     transaction: Transaction,
   ): Promise<void> {
     for (const detail of details) {
+      if (detail.quantity <= 0) continue;
       let stock = await this.stockRepository.findByProductId(detail.productId, localId, transaction);
       if (!stock) {
         stock = await this.stockRepository.createInitial(detail.productId, localId, transaction);
@@ -49,5 +52,24 @@ export class StockService {
 
   async listCurrentStock(scope: TenantScope) {
     return this.stockRepository.listAll(scope);
+  }
+
+  async updateMinimumQuantity(stockId: string, minimumQuantity: number, user: AuthUser): Promise<void> {
+    if (!Number.isFinite(minimumQuantity) || minimumQuantity < 0 || Number(minimumQuantity.toFixed(3)) !== minimumQuantity) {
+      throw new HttpError(400, 'El mínimo debe ser un número igual o mayor que cero, con hasta tres decimales.');
+    }
+
+    const scope = getTenantScope(user);
+    const stock = await Stock.findOne({
+      where: {
+        id: stockId,
+        ...(scope.localId ? { localId: scope.localId } : { localId: { [Op.not]: null } }),
+      },
+      include: [{ model: Product, where: { companyId: scope.companyId }, required: true }],
+    });
+    if (!stock) throw new HttpError(404, 'No se encontró el stock de esta sucursal.');
+
+    stock.minimumQuantity = minimumQuantity;
+    await stock.save();
   }
 }

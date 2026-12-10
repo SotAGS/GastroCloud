@@ -25,5 +25,39 @@
     <% if (user && (supportMode || user.subscriptionPlan === 'PREMIUM')) { %>
       <a href="/ia/chat" class="ai-fab" aria-label="Abrir asistente IA">AI</a>
     <% } %>
+    <% if (typeof formFeedback !== 'undefined' && formFeedback) { %>
+      <script>
+        (() => {
+          const feedback = <%- JSON.stringify(formFeedback).replace(/</g, '\\u003c') %>;
+          const normalize = (value) => value.replace(/\[(\w+)\]/g, '.$1');
+          const forms = Array.from(document.forms);
+          const target = forms.find((form) => new URL(form.action, location.href).pathname === feedback.action) || forms[0];
+          if (!target) return;
+          for (const [name, value] of Object.entries(feedback.values || {})) {
+            const normalizedName = normalize(name);
+            const inputs = Array.from(target.elements).filter((element) => element.name && normalize(element.name) === normalizedName);
+            const values = Array.isArray(value) ? value : [value];
+            inputs.forEach((input, index) => {
+              if (input.type === 'password' || input.type === 'hidden' || input.type === 'file') return;
+              if (input.type === 'checkbox' || input.type === 'radio') input.checked = values.map(String).includes(input.value);
+              else if (values[index] !== undefined && typeof values[index] !== 'object') input.value = String(values[index] ?? '');
+            });
+          }
+          for (const error of feedback.errors || []) {
+            if (!error.field) continue;
+            const field = Array.from(target.elements).find((element) => element.name && normalize(element.name) === normalize(error.field));
+            if (!field) continue;
+            field.classList.add('is-invalid');
+            field.setAttribute('aria-invalid', 'true');
+            const message = document.createElement('div');
+            message.className = 'invalid-feedback d-block';
+            message.textContent = error.message;
+            field.insertAdjacentElement('afterend', message);
+          }
+          const firstInvalid = target.querySelector('.is-invalid');
+          if (firstInvalid) firstInvalid.focus({ preventScroll: false });
+        })();
+      </script>
+    <% } %>
   </body>
 </html>

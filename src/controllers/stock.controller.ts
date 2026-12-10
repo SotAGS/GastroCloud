@@ -16,4 +16,17 @@ export class StockController {
       next(error);
     }
   }
+
+  async updateMinimum(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      await this.stockService.updateMinimumQuantity(
+        String(req.params.id),
+        Number(req.body.minimumQuantity),
+        req.session.user!,
+      );
+      res.redirect('/stock');
+    } catch (error) {
+      next(error);
+    }
+  }
 }

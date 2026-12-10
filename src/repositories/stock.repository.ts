@@ -1,5 +1,5 @@
 import { Op, Transaction } from 'sequelize';
-import { Stock } from '../models';
+import { Local, Stock } from '../models';
 import { TenantScope } from '../utils/tenant-scope.util';
 
 export class StockRepository {
@@ -27,7 +27,10 @@ export class StockRepository {
   async listAll(scope: TenantScope): Promise<Stock[]> {
     return Stock.findAll({
       where: scope.localId ? { localId: scope.localId } : { localId: { [Op.ne]: null } },
-      include: [{ association: 'product', where: { companyId: scope.companyId }, required: true }],
+      include: [
+        { association: 'product', where: { companyId: scope.companyId }, required: true },
+        { model: Local, where: { companyId: scope.companyId }, attributes: ['id', 'name'], required: true },
+      ],
       order: [['updatedAt', 'DESC']],
     });
   }

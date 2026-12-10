@@ -2,7 +2,7 @@ import { Op, col, fn, QueryTypes } from 'sequelize';
 import { PurchaseStatus } from '../enums/purchase-status.enum';
 import { SaleStatus } from '../enums/sale-status.enum';
 import { AuthUser } from '../interfaces/auth-user.interface';
-import { InventoryMovement, Local, Product, Purchase, Sale, Stock } from '../models';
+import { InventoryMovement, Local, Product, Sale, Stock } from '../models';
 import { sequelize } from '../config/database.config';
 import { getTenantScope } from '../utils/tenant-scope.util';
 
@@ -22,9 +22,25 @@ export class ReportService {
         Sale.sum('total', {
           where: { companyId, status: SaleStatus.COMPLETED, soldAt: { [Op.gte]: monthStart } },
         }),
-        Purchase.sum('total', {
-          where: { companyId, status: PurchaseStatus.RECIBIDA, purchaseDate: { [Op.gte]: monthStart } },
-        }),
+        sequelize.query<{ total: string }>(
+          `SELECT COALESCE(SUM(pd.received_quantity * pd.unit_cost), 0)::text AS total
+           FROM purchase p
+           JOIN purchase_detail pd ON pd.purchase_id = p.id
+           WHERE p.company_id = :companyId
+             AND p.purchase_date >= :monthStart
+             AND p.status IN (:partialStatus, :completeStatus, :closedShortageStatus, :closedStatus)`,
+          {
+            replacements: {
+              companyId,
+              monthStart,
+              partialStatus: PurchaseStatus.PARCIALMENTE_COMPLETA,
+              completeStatus: PurchaseStatus.COMPLETA,
+              closedShortageStatus: PurchaseStatus.CERRADA_CON_FALTANTE,
+              closedStatus: PurchaseStatus.CERRADA,
+            },
+            type: QueryTypes.SELECT,
+          },
+        ),
         Sale.findAll({
           attributes: [
             [fn('date_trunc', 'month', col('sold_at')), 'month'],
@@ -93,7 +109,7 @@ export class ReportService {
     return {
       todaySales: Number(todaySales ?? 0),
       monthSales: Number(monthSales ?? 0),
-      monthPurchases: Number(monthPurchases ?? 0),
+      monthPurchases: Number(monthPurchases[0]?.total ?? 0),
       monthlySales: monthlySales.map((row) => {
         const month = row.get('month');
         const monthDate = month instanceof Date ? month : new Date(String(month));

@@ -1,10 +1,10 @@
-import { Transaction } from 'sequelize';
+import { Op, Transaction } from 'sequelize';
 import { sequelize } from '../config/database.config';
 import { AuthUser } from '../interfaces/auth-user.interface';
 import { CreateSaleDto } from '../interfaces/dto.interface';
 import { InventoryMovementType, InventoryOriginType } from '../enums/inventory-movement.enum';
 import { SaleStatus } from '../enums/sale-status.enum';
-import { Stock } from '../models';
+import { ProductRecipeItem, SaleStockConsumption, Stock } from '../models';
 import { InventoryMovementRepository } from '../repositories/inventory-movement.repository';
 import { ProductRepository } from '../repositories/product.repository';
 import { SaleRepository } from '../repositories/sale.repository';
@@ -72,24 +72,36 @@ export class SaleService {
       if (activeProducts.length !== productIds.length) {
         throw new HttpError(404, 'Uno o más productos no están disponibles en esta empresa y sucursal.');
       }
-
-      const stocks = new Map<string, { stock: Stock; quantity: number }>();
-      const detailsByProduct = new Map(payload.details.map((detail) => [detail.productId, detail]));
-
-      for (const productId of [...productIds].sort()) {
-        const detail = detailsByProduct.get(productId);
-        if (!detail) {
-          throw new HttpError(400, 'La venta contiene un producto invalido.');
+      const recipes = await ProductRecipeItem.findAll({
+        where: { companyId: scope.companyId, productId: { [Op.in]: productIds } },
+        include: [{ association: 'ingredient' }],
+        transaction,
+      });
+      const recipesByProduct = new Map<string, ProductRecipeItem[]>();
+      for (const item of recipes) {
+        const items = recipesByProduct.get(item.productId) ?? [];
+        items.push(item);
+        recipesByProduct.set(item.productId, items);
+      }
+      const consumedQuantities = new Map<string, number>();
+      for (const detail of payload.details) {
+        const recipe = recipesByProduct.get(detail.productId) ?? [];
+        const sources = recipe.length
+          ? recipe.map((item) => [item.ingredientProductId, Number(item.quantity)] as const)
+          : [[detail.productId, 1] as const];
+        for (const [stockProductId, amountPerSale] of sources) {
+          consumedQuantities.set(stockProductId, Number(((consumedQuantities.get(stockProductId) ?? 0) + detail.quantity * amountPerSale).toFixed(3)));
         }
-        const stock = await this.stockRepository.findByProductId(productId, localId, transaction);
-        if (!stock) {
-          throw new HttpError(409, 'El producto no tiene stock disponible en esta sucursal.');
-        }
-        const availableQuantity = Number(stock.currentQuantity);
-        ensureSufficientSaleStock(availableQuantity, detail.quantity);
-        stocks.set(productId, { stock, quantity: availableQuantity });
       }
 
+      const stocks = new Map<string, { stock: Stock; quantity: number }>();
+      for (const stockProductId of [...consumedQuantities.keys()].sort()) {
+        const stock = await this.stockRepository.findByProductId(stockProductId, localId, transaction);
+        if (!stock) throw new HttpError(409, 'Falta stock de uno de los productos o ingredientes de la receta.');
+        const availableQuantity = Number(stock.currentQuantity);
+        ensureSufficientSaleStock(availableQuantity, consumedQuantities.get(stockProductId)!);
+        stocks.set(stockProductId, { stock, quantity: availableQuantity });
+      }
       const details = priceSaleDetails(payload.details, activeProducts);
       const total = Number(details.reduce((sum, detail) => sum + detail.lineTotal, 0).toFixed(2));
       const sale = await this.saleRepository.create(
@@ -104,32 +116,33 @@ export class SaleService {
         transaction,
       );
 
-      for (const detail of details) {
-        const stockState = stocks.get(detail.productId);
+      for (const [stockProductId, consumedQuantity] of consumedQuantities) {
+        const stockState = stocks.get(stockProductId);
         if (!stockState) {
           throw new HttpError(500, 'No fue posible recuperar el stock reservado para la venta.');
         }
         const stockRecord = stockState.stock;
         const previousQuantity = stockState.quantity;
-        const newQuantity = Number((previousQuantity - detail.quantity).toFixed(3));
+        const newQuantity = Number((previousQuantity - consumedQuantity).toFixed(3));
         stockRecord.currentQuantity = newQuantity;
         stockRecord.lastMovementAt = new Date();
         await this.stockRepository.save(stockRecord, transaction);
         await this.inventoryMovementRepository.create(
           {
-            productId: detail.productId,
+            productId: stockProductId,
             stockId: stockRecord.id,
             createdByUserId: user.id,
             movementType: InventoryMovementType.SALIDA,
             originType: InventoryOriginType.VENTA,
             originId: sale.id,
-            quantity: detail.quantity,
+            quantity: consumedQuantity,
             previousQuantity,
             newQuantity,
             notes: `Venta ${sale.saleNumber}`,
           },
           transaction,
         );
+        await SaleStockConsumption.create({ saleId: sale.id, productId: stockProductId, quantity: consumedQuantity }, { transaction });
       }
 
       const createdSale = await this.saleRepository.findById(sale.id, scope, transaction);
@@ -151,26 +164,30 @@ export class SaleService {
         throw new HttpError(409, 'La venta ya fue anulada.');
       }
 
-      for (const detail of [...sale.details].sort((a, b) => a.productId.localeCompare(b.productId))) {
-        const stock = await this.stockRepository.findByProductId(detail.productId, sale.localId, transaction);
+      const consumptions = await SaleStockConsumption.findAll({ where: { saleId: sale.id }, order: [['productId', 'ASC']], transaction });
+      const entries = consumptions.length
+        ? consumptions.map((entry) => ({ productId: entry.productId, quantity: Number(entry.quantity) }))
+        : sale.details.map((detail) => ({ productId: detail.productId, quantity: Number(detail.quantity) }));
+      for (const entry of entries) {
+        const stock = await this.stockRepository.findByProductId(entry.productId, sale.localId, transaction);
         if (!stock) {
           throw new HttpError(409, 'No se puede anular la venta porque falta el registro de stock asociado.');
         }
 
         const previousQuantity = Number(stock.currentQuantity);
-        const newQuantity = Number((previousQuantity + Number(detail.quantity)).toFixed(3));
+        const newQuantity = Number((previousQuantity + entry.quantity).toFixed(3));
         stock.currentQuantity = newQuantity;
         stock.lastMovementAt = new Date();
         await this.stockRepository.save(stock, transaction);
         await this.inventoryMovementRepository.create(
           {
-            productId: detail.productId,
+            productId: entry.productId,
             stockId: stock.id,
             createdByUserId: user.id,
             movementType: InventoryMovementType.ENTRADA,
             originType: InventoryOriginType.VENTA,
             originId: sale.id,
-            quantity: Number(detail.quantity),
+            quantity: entry.quantity,
             previousQuantity,
             newQuantity,
             notes: `Reversión de venta anulada ${sale.saleNumber}`,

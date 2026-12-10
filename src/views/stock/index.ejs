@@ -1,9 +1,15 @@
+<%
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[character]));
+const canSetStockMinimum = user?.role === 'ADMIN' || user?.permissions?.includes('stock:manage-minimum');
+%>
 <%- include('../layouts/app-shell', {
   title: 'Stock',
   body: `
     <section class="panel-card">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <div><h2 class="section-title mb-1">Stock actual</h2><p class="text-light-emphasis mb-0">Las cantidades se controlan por sucursal.</p></div>
+        <div><h2 class="section-title mb-1">Stock por sucursal</h2><p class="text-light-emphasis mb-0">Cada sucursal tiene su propio stock. El aviso aparece al llegar al mínimo o bajar; con mínimo 0, avisa cuando se agota.</p></div>
         <div class="d-flex gap-2"><a class="btn btn-light" href="/catalogo/productos#nuevo-producto">Crear producto</a><a class="btn btn-outline-light" href="/catalogo/proveedores">Proveedores</a></div>
       </div>
       <div class="table-responsive">
@@ -11,9 +17,11 @@
           <thead>
             <tr>
               <th>Producto</th>
-              <th>Cantidad</th>
-              <th>Minimo</th>
-              <th>Ultimo movimiento</th>
+              <th>Sucursal</th>
+              <th>Disponible</th>
+              <th>Avisar cuando queden</th>
+              <th>Último movimiento</th>
+              ${canSetStockMinimum ? '<th>Ajustar aviso</th>' : ''}
             </tr>
           </thead>
           <tbody>
@@ -21,14 +29,25 @@
               .map(
                 (stock) => `
                   <tr>
-                    <td>${stock.product?.name || stock.productId}</td>
-                    <td>${Number(stock.currentQuantity).toFixed(3)}</td>
-                    <td>${Number(stock.minimumQuantity).toFixed(3)}</td>
-                    <td>${stock.lastMovementAt || '-'}</td>
+                    <td>${escapeHtml(stock.product?.name || stock.productId)}</td>
+                    <td>${escapeHtml(stock.local?.name || '—')}</td>
+                    <td>${formatQuantity(stock.currentQuantity)} ${escapeHtml(stock.product?.unit || '')}</td>
+                    <td>${formatQuantity(stock.minimumQuantity)} ${escapeHtml(stock.product?.unit || '')}</td>
+                    <td>${stock.lastMovementAt ? new Date(stock.lastMovementAt).toLocaleString('es-AR') : 'Sin movimientos'}</td>
+                    ${canSetStockMinimum ? `<td>
+                      <form method="post" action="/stock/${escapeHtml(stock.id)}/minimo" class="d-flex gap-2 align-items-center">
+                        <label class="visually-hidden" for="minimum-${escapeHtml(stock.id)}">Cantidad para avisar</label>
+                        <div class="input-group input-group-sm">
+                          <input id="minimum-${escapeHtml(stock.id)}" class="form-control" type="number" name="minimumQuantity" value="${formatQuantityInput(stock.minimumQuantity)}" min="0" step="0.001" required />
+                          <span class="input-group-text">${escapeHtml(stock.product?.unit || '')}</span>
+                        </div>
+                        <button class="btn btn-sm btn-outline-light" type="submit">Guardar</button>
+                      </form>
+                    </td>` : ''}
                   </tr>
                 `,
               )
-              .join('')}
+              .join('') || `<tr><td colspan="${canSetStockMinimum ? 6 : 5}">Todavía no hay productos con stock.</td></tr>`}
           </tbody>
         </table>
       </div>

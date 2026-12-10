@@ -33,7 +33,7 @@ const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => (
                 (detail) => `
                   <tr>
                     <td>${escapeHtml(detail.product?.name || detail.productId)}</td>
-                    <td>${Number(detail.quantity).toFixed(3)}</td>
+                    <td>${formatQuantity(detail.quantity)}</td>
                     <td>$ ${Number(detail.unitPrice).toFixed(2)}</td>
                     <td>$ ${Number(detail.lineTotal).toFixed(2)}</td>
                   </tr>

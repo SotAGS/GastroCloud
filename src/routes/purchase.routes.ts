@@ -40,6 +40,27 @@ router.post(
   purchaseController.markReceived(req, res, next),
 );
 router.post(
+  '/:id/recibir',
+  requireAuth,
+  requirePermission('compras:update-status'),
+  requireRole(UserRole.ADMIN),
+  (req, res, next) => purchaseController.markReceived(req, res, next),
+);
+router.post(
+  '/:id/cerrar-con-faltante',
+  requireAuth,
+  requirePermission('compras:update-status'),
+  requireRole(UserRole.ADMIN),
+  (req, res, next) => purchaseController.closeWithShortage(req, res, next),
+);
+router.post(
+  '/:id/cerrar',
+  requireAuth,
+  requirePermission('compras:update-status'),
+  requireRole(UserRole.ADMIN),
+  (req, res, next) => purchaseController.closeComplete(req, res, next),
+);
+router.post(
   '/:id/estado/cancelar',
   requireAuth,
   requirePermission('compras:update-status'),

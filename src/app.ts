@@ -10,6 +10,7 @@ import { notFoundHandler } from './middlewares/not-found.middleware';
 import { BootstrapSecurityService } from './services/bootstrap-security.service';
 import { supportContext } from './middlewares/support.middleware';
 import { loadNavigationPermissions } from './middlewares/permission.middleware';
+import { formatQuantity, formatQuantityInput } from './utils/quantity-format.util';
 
 export const createApp = () => {
   const app = express();
@@ -34,11 +35,16 @@ export const createApp = () => {
   app.use(loadNavigationPermissions);
 
   app.use((req, res, next) => {
+    const session = req.session as typeof req.session & { formFeedback?: unknown };
+    res.locals.formFeedback = session.formFeedback ?? null;
+    delete session.formFeedback;
     res.locals.user = req.session.user ?? null;
     res.locals.demoAccounts = BootstrapSecurityService.getDemoAccounts();
     res.locals.supportMode = Boolean(req.session.support?.targetCompanyId);
     res.locals.supportCompanyName = res.locals.supportCompanyName ?? null;
     res.locals.isProduction = isProduction;
+    res.locals.formatQuantity = formatQuantity;
+    res.locals.formatQuantityInput = formatQuantityInput;
     next();
   });
 

@@ -1,3 +1,17 @@
+<%
+const statusLabels = {
+  PENDIENTE: 'Pendiente',
+  PARCIALMENTE_COMPLETA: 'Parcialmente recibida',
+  COMPLETA: 'Completa',
+  RECIBIDA: 'Completa',
+  CERRADA_CON_FALTANTE: 'Cerrada con faltante',
+  CERRADA: 'Cerrada',
+  CANCELADA: 'Cancelada',
+};
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[character]));
+%>
 <%- include('../layouts/app-shell', {
   title: 'Compras',
   body: `
@@ -23,10 +37,10 @@
               .map(
                 (purchase) => `
                 <tr>
-                  <td>${purchase.purchaseNumber}</td>
-                  <td>${purchase.supplier?.businessName || '-'}</td>
+                  <td>${escapeHtml(purchase.purchaseNumber)}</td>
+                  <td>${escapeHtml(purchase.supplier?.businessName || '-')}</td>
                   <td>${purchase.purchaseDate}</td>
-                  <td><span class="status-pill">${purchase.status}</span></td>
+                  <td><span class="status-pill">${statusLabels[purchase.status] || purchase.status}</span></td>
                   <td>$ ${Number(purchase.total).toFixed(2)}</td>
                   <td><a href="/compras/${purchase.id}" class="btn btn-sm btn-outline-light">Ver</a></td>
                 </tr>

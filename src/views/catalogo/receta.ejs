@@ -1,0 +1,32 @@
+<%
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[character]));
+const productId = escapeHtml(product.id);
+%>
+<%- include('../layouts/app-shell', {
+  title: 'Materia prima del producto',
+  body: `
+    <section class="panel-card">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div><h2 class="section-title mb-1">Materia prima</h2><p class="mb-0">${escapeHtml(product.name)} · por cada ${escapeHtml(product.unit)} vendido</p></div>
+        <a class="btn btn-outline-light" href="/catalogo/productos">Volver a productos</a>
+      </div>
+      <p class="text-light-emphasis">Al vender este producto se descontarán automáticamente estas cantidades del stock de tu sucursal. Si no agregas ingredientes, se descuenta el stock del producto vendido.</p>
+      ${error ? `<div class="alert alert-danger" role="alert">${escapeHtml(error)}</div>` : ''}
+      ${product.isActive ? `
+        <form method="post" action="/catalogo/productos/${productId}/receta" class="row g-2 align-items-end mb-4">
+          <div class="col-md-6"><label class="form-label" for="ingredientProductId">Materia prima</label><select class="form-select" name="ingredientProductId" id="ingredientProductId" required><option value="">Seleccionar producto</option>${(availableIngredients || []).map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)} (${escapeHtml(item.unit)})</option>`).join('')}</select></div>
+          <div class="col-md-3"><label class="form-label" for="quantity">Cantidad por producto vendido</label><input class="form-control" id="quantity" name="quantity" type="number" min="0.001" step="0.001" required /><small class="text-light-emphasis">Ejemplo: 0,15 kg</small></div>
+          <div class="col-md-3"><button class="btn btn-light" type="submit">Agregar materia prima</button></div>
+        </form>
+      ` : '<div class="alert alert-warning">Producto inactivo: reactívalo para cambiar su receta.</div>'}
+      <div class="table-responsive"><table class="table table-dark table-hover align-middle">
+        <thead><tr><th>Materia prima</th><th>Cantidad por unidad vendida</th><th>Acción</th></tr></thead>
+        <tbody>${(recipeItems || []).length ? recipeItems.map((item) => `
+          <tr><td>${escapeHtml(item.ingredient?.name || 'Producto eliminado')} <span class="text-light-emphasis">(${escapeHtml(item.ingredient?.unit || '')})</span></td><td>${formatQuantity(item.quantity)} ${escapeHtml(item.ingredient?.unit || '')}</td><td>${product.isActive ? `<form method="post" action="/catalogo/productos/${productId}/receta/${escapeHtml(item.ingredientProductId)}" onsubmit="return confirm('¿Quitar esta materia prima de la receta?')"><input type="hidden" name="_method" value="DELETE" /><button class="btn btn-sm btn-outline-danger" type="submit">Quitar</button></form>` : ''}</td></tr>
+        `).join('') : '<tr><td colspan="3" class="text-light-emphasis">Todavía no hay materia prima asignada.</td></tr>'}</tbody>
+      </table></div>
+    </section>
+  `
+}) %>

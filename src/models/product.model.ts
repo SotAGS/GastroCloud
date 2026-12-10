@@ -25,6 +25,8 @@ import { Local } from './local.model';
   ],
 })
 export class Product extends Model {
+  declare hasRecipe?: boolean;
+
   @Column({ type: DataType.UUID, defaultValue: DataType.UUIDV4, primaryKey: true })
   declare id: string;
 

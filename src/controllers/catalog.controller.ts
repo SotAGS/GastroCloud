@@ -79,6 +79,49 @@ export class CatalogController {
     }
   }
 
+  async productRecipe(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const data = await this.catalogService.getProductRecipe(req.session.user!, String(req.params.id));
+      res.render('catalogo/receta', { ...data, user: req.session.user, error: null });
+    } catch (error) { next(error); }
+  }
+
+  async addRecipeIngredient(req: Request, res: Response, next: NextFunction): Promise<void> {
+    const productId = String(req.params.id);
+    try {
+      await this.catalogService.saveProductRecipeItem(req.session.user!, productId, {
+        ingredientProductId: String(req.body.ingredientProductId ?? ''), quantity: Number(req.body.quantity),
+      });
+      res.redirect(`/catalogo/productos/${productId}/receta`);
+    } catch (error) {
+      if (error instanceof HttpError) {
+        try {
+          const data = await this.catalogService.getProductRecipe(req.session.user!, productId);
+          res.status(error.statusCode).render('catalogo/receta', { ...data, user: req.session.user, error: error.message });
+        } catch (renderError) { next(renderError); }
+        return;
+      }
+      next(error);
+    }
+  }
+
+  async removeRecipeIngredient(req: Request, res: Response, next: NextFunction): Promise<void> {
+    const productId = String(req.params.id);
+    try {
+      await this.catalogService.removeProductRecipeItem(req.session.user!, productId, String(req.params.ingredientId));
+      res.redirect(`/catalogo/productos/${productId}/receta`);
+    } catch (error) {
+      if (error instanceof HttpError) {
+        try {
+          const data = await this.catalogService.getProductRecipe(req.session.user!, productId);
+          res.status(error.statusCode).render('catalogo/receta', { ...data, user: req.session.user, error: error.message });
+        } catch (renderError) { next(renderError); }
+        return;
+      }
+      next(error);
+    }
+  }
+
   async categories(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const [categories, locals] = await Promise.all([

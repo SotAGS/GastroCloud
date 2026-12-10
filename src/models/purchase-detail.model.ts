@@ -18,6 +18,9 @@ export class PurchaseDetail extends Model {
   @Column({ type: DataType.DECIMAL(14, 3), allowNull: false })
   declare quantity: number;
 
+  @Column({ type: DataType.DECIMAL(14, 3), allowNull: false, defaultValue: 0 })
+  declare receivedQuantity: number;
+
   @Column({ type: DataType.DECIMAL(14, 2), allowNull: false })
   declare unitCost: number;
 

@@ -172,6 +172,16 @@ En el inicio de sesión, **¿Olvidaste tu contraseña?** solicita el usuario o c
 
 Si hay un proxy inverso, configura `TRUST_PROXY_HOPS` con la cantidad exacta de proxies confiables entre el cliente y la aplicación; sin proxy usa `0`. El proxy debe eliminar las cabeceras reenviadas que envíe el cliente y establecer las suyas. Una configuración incorrecta permite falsear la IP o hace que todos los usuarios compartan el límite. Las modificaciones del correo de recuperación requieren un encabezado `Origin` igual a `PUBLIC_BASE_URL`.
 
+### Recepciones parciales de compras
+
+Antes de desplegar esta versión sobre una base existente, realiza un respaldo y aplica `scripts\migrations\008_purchase_state_pattern.sql` con `psql -v ON_ERROR_STOP=1`. La migración agrega los estados del ciclo State Pattern y la cantidad recibida por cada producto; las compras que ya estaban recibidas quedan migradas como completas. Luego despliega la aplicación.
+
+Una compra pendiente puede cancelarse o empezar a recibirse. Cada recepción registra cantidades por producto y suma al stock solo lo que llegó en esa entrega. Las recepciones parciales pueden repetirse hasta completar el pedido; una recepción completa pasa a **Completa**, y luego se puede cerrar. Una compra parcialmente recibida también puede **cerrarse con faltante**, lo cual la deja finalizada y ya no permite registrar entregas posteriores.
+
+### Recetas de productos
+
+Antes de desplegar la gestión de recetas sobre una base existente, aplica `scripts\migrations\009_product_recipes.sql` a PostgreSQL. La migración crea las recetas y registra el consumo real de materia prima por venta, para que al anularla se repongan las cantidades correctas.
+
 ## Ejecutar la Aplicación
 
 ### Modo desarrollo (con auto-reload)
@@ -273,3 +283,4 @@ Si tienes problemas, verifica que:
 - PostgreSQL esté corriendo
 - Las dependencias se instalaron correctamente (`npm install`)
 - El puerto 3000 esté disponible
+

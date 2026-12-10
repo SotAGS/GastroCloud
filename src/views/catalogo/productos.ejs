@@ -61,7 +61,7 @@ const unitOptions = (selected = 'unidad') => `
                   <td>${escapeHtml(product.name)}<small class="d-block text-light-emphasis">${escapeHtml(product.sku || '')}</small></td>
                   <td>${escapeHtml(product.category?.name || '—')}</td>
                   <td>$ ${Number(product.salePrice).toFixed(2)}</td>
-                  <td>${Number(stock?.currentQuantity || 0).toFixed(3)} ${escapeHtml(product.unit)}</td>
+                  <td>${formatQuantity(stock?.currentQuantity || 0)} ${escapeHtml(product.unit)}</td>
                   <td><span class="status-pill">${product.isActive ? 'Activo' : 'Inactivo'}</span></td>
                   <td>
                     <details>
@@ -74,11 +74,12 @@ const unitOptions = (selected = 'unidad') => `
                         <div class="col-md-4"><label class="form-label">Código SKU</label><input class="form-control" name="sku" value="${escapeHtml(product.sku || '')}" maxlength="40" /></div>
                         <div class="col-md-3"><label class="form-label">Unidad</label><select class="form-select" name="unit" required>${unitOptions(product.unit)}</select></div>
                         <div class="col-md-3"><label class="form-label">Precio</label><input class="form-control" type="number" step="0.01" min="0" name="salePrice" value="${Number(product.salePrice).toFixed(2)}" required /></div>
-                        <div class="col-md-3"><label class="form-label">Stock actual</label><input class="form-control" type="number" step="0.001" min="0" name="currentQuantity" value="${Number(stock?.currentQuantity || 0).toFixed(3)}" required /></div>
+                        <div class="col-md-3"><label class="form-label">Stock actual</label><input class="form-control" type="number" step="0.001" min="0" name="currentQuantity" value="${formatQuantityInput(stock?.currentQuantity || 0)}" required /></div>
                         <div class="col-md-3"><label class="form-label">Descripción</label><input class="form-control" name="description" value="${escapeHtml(product.description || '')}" maxlength="300" /></div>
                         <div class="col-12"><button class="btn btn-sm btn-light" type="submit">Guardar</button></div>
                       </form>
                     </details>
+                    <a class="btn btn-sm btn-outline-info mt-2" href="/catalogo/productos/${id}/receta">${product.isActive ? 'Materia prima' : 'Ver receta'}</a>
                     <div class="d-flex gap-1 mt-2">
                       <form method="post" action="/catalogo/productos/${id}/estado">
                         <input type="hidden" name="_method" value="PATCH" /><input type="hidden" name="isActive" value="${product.isActive ? 'false' : 'true'}" />

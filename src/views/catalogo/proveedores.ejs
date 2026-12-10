@@ -2,13 +2,14 @@
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[character]));
+const values = typeof createValues === 'undefined' ? {} : createValues;
+const errors = typeof createErrors === 'undefined' ? {} : createErrors;
 %>
 <%- include('../layouts/app-shell', {
   title: 'Proveedores',
   body: `
     <section class="panel-card">
       <div class="d-flex justify-content-between align-items-center mb-3"><h2 class="section-title">Proveedores de la empresa</h2><a class="btn btn-sm btn-outline-light" href="/catalogo/productos">Productos</a></div>
-      <% const values = typeof createValues === 'undefined' ? {} : createValues; const errors = typeof createErrors === 'undefined' ? {} : createErrors; %>
       <form method="post" action="/catalogo/proveedores" class="row g-2 mb-4" novalidate>
         ${errors.businessName ? `<div class="col-12"><div class="alert alert-danger mb-1">${escapeHtml(errors.businessName)}</div></div>` : ''}
         <div class="col-md-3"><label class="form-label">Razón social</label><input class="form-control ${errors.businessName ? 'is-invalid' : ''}" name="businessName" maxlength="150" value="${escapeHtml(values.businessName || '')}" required /><div class="invalid-feedback">${escapeHtml(errors.businessName || 'Ingresa la razón social del proveedor.')}</div></div>

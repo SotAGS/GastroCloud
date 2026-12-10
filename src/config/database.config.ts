@@ -7,6 +7,7 @@ import { Company } from '../models/company.model';
 import { Local } from '../models/local.model';
 import { Category } from '../models/category.model';
 import { Product } from '../models/product.model';
+import { ProductRecipeItem } from '../models/product-recipe-item.model';
 import { Supplier } from '../models/supplier.model';
 import { Purchase } from '../models/purchase.model';
 import { PurchaseDetail } from '../models/purchase-detail.model';
@@ -14,6 +15,7 @@ import { Stock } from '../models/stock.model';
 import { InventoryMovement } from '../models/inventory-movement.model';
 import { Sale } from '../models/sale.model';
 import { SaleDetail } from '../models/sale-detail.model';
+import { SaleStockConsumption } from '../models/sale-stock-consumption.model';
 import { SupportAccount } from '../models/support-account.model';
 import { SupportActivity } from '../models/support-activity.model';
 import { PaymentAttempt } from '../models/payment-attempt.model';
@@ -43,6 +45,7 @@ export const sequelize = new Sequelize({
     User,
     Category,
     Product,
+    ProductRecipeItem,
     Supplier,
     Purchase,
     PurchaseDetail,
@@ -50,6 +53,7 @@ export const sequelize = new Sequelize({
     InventoryMovement,
     Sale,
     SaleDetail,
+    SaleStockConsumption,
     SupportAccount,
     SupportActivity,
     PaymentAttempt,

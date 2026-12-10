@@ -27,12 +27,13 @@ export class UserRepository {
     return User.findAll({
       where: { companyId },
       include: ['role', 'local'],
+      paranoid: false,
       order: [['fullName', 'ASC']],
     });
   }
 
   async findById(userId: string, companyId: string): Promise<User | null> {
-    return User.findOne({ where: { id: userId, companyId }, include: ['role'] });
+    return User.findOne({ where: { id: userId, companyId }, include: ['role'], paranoid: false });
   }
 
   async countAdmins(): Promise<number> {

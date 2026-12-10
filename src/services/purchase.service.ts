@@ -10,6 +10,7 @@ import { generatePurchaseNumber } from '../utils/string.util';
 import { StockService } from './stock.service';
 import { AuthUser } from '../interfaces/auth-user.interface';
 import { getTenantScope } from '../utils/tenant-scope.util';
+import { getPurchaseState } from '../states/purchase/purchase-state.factory';
 
 export class PurchaseService {
   private readonly supplierRepository = new SupplierRepository();
@@ -59,33 +60,59 @@ export class PurchaseService {
     });
   }
 
-  async changeStatus(purchaseId: string, status: PurchaseStatus, user: AuthUser) {
+  async receivePurchase(
+    purchaseId: string,
+    receivedQuantities: Record<string, string | number> | undefined,
+    user: AuthUser,
+  ) {
     const scope = getTenantScope(user);
     return sequelize.transaction(async (transaction: Transaction) => {
-      const purchase = await this.purchaseRepository.findByIdWithDetails(purchaseId, scope, transaction);
-      if (!purchase) {
+      const lockedPurchase = await this.purchaseRepository.lockById(purchaseId, scope, transaction);
+      if (!lockedPurchase) {
         throw new HttpError(404, 'Compra no encontrada');
       }
+      const purchase = await this.purchaseRepository.findByIdWithDetails(purchaseId, scope, transaction);
+      if (!purchase) throw new HttpError(404, 'Compra no encontrada');
 
-      this.validateStatusTransition(purchase.status, status);
-
-      if (status === PurchaseStatus.RECIBIDA) {
-        if (!purchase.details || purchase.details.length === 0) {
-          throw new HttpError(409, 'No se puede recibir una compra sin detalles');
-        }
-        if (purchase.details.some(
-          (detail) => detail.product?.companyId !== scope.companyId || !detail.product?.localId,
-        )) {
-          throw new HttpError(409, 'La compra contiene productos sin una asignación válida a su sucursal.');
-        }
-
-        if (!purchase.localId) {
-          throw new HttpError(409, 'La compra no tiene una sucursal asociada.');
-        }
-        await this.stockService.increaseFromPurchase(purchase.id, purchase.details, user.id, purchase.localId, transaction);
+      const state = getPurchaseState(purchase.status);
+      if (!purchase.details?.length) throw new HttpError(409, 'No se puede recibir una compra sin detalles.');
+      if (!purchase.localId) throw new HttpError(409, 'La compra no tiene una sucursal asociada.');
+      if (purchase.details.some((detail) => detail.product?.companyId !== scope.companyId || !detail.product?.localId)) {
+        throw new HttpError(409, 'La compra contiene productos sin una asignación válida a su sucursal.');
       }
 
-      await this.purchaseRepository.updateStatus(purchase.id, status, transaction);
+      const knownDetailIds = new Set(purchase.details.map((detail) => detail.id));
+      if (receivedQuantities && Object.keys(receivedQuantities).some((id) => !knownDetailIds.has(id))) {
+        throw new HttpError(400, 'La recepción incluye un producto que no pertenece a esta compra.');
+      }
+
+      const receivedItems: Array<{ productId: string; quantity: number }> = [];
+      for (const detail of purchase.details) {
+        const orderedQuantity = Number(detail.quantity);
+        const alreadyReceived = Number(detail.receivedQuantity ?? 0);
+        const remaining = Number((orderedQuantity - alreadyReceived).toFixed(3));
+        const rawQuantity = receivedQuantities === undefined
+          ? remaining
+          : receivedQuantities[detail.id] ?? 0;
+        const deliveryQuantity = Number(rawQuantity);
+        if (!Number.isFinite(deliveryQuantity) || deliveryQuantity < 0 || deliveryQuantity > remaining) {
+          throw new HttpError(400, `La cantidad recibida de ${detail.product?.name ?? 'un producto'} debe estar entre 0 y ${remaining}.`);
+        }
+        const roundedDelivery = Number(deliveryQuantity.toFixed(3));
+        if (roundedDelivery > 0) {
+          detail.receivedQuantity = Number((alreadyReceived + roundedDelivery).toFixed(3));
+          await detail.save({ transaction });
+          receivedItems.push({ productId: detail.productId, quantity: roundedDelivery });
+        }
+      }
+
+      if (!receivedItems.length) throw new HttpError(400, 'Ingresa al menos una cantidad recibida mayor que cero.');
+      await this.stockService.increaseFromPurchase(purchase.id, receivedItems, user.id, purchase.localId, transaction);
+
+      const isComplete = purchase.details.every(
+        (detail) => Number(detail.receivedQuantity) >= Number(detail.quantity),
+      );
+      await this.purchaseRepository.updateStatus(purchase.id, state.receive(isComplete), transaction);
       const updated = await this.purchaseRepository.findByIdWithDetails(purchase.id, scope, transaction);
 
       if (!updated) {
@@ -96,20 +123,55 @@ export class PurchaseService {
     });
   }
 
-  private validateStatusTransition(current: PurchaseStatus, next: PurchaseStatus): void {
-    if (current === next) {
-      throw new HttpError(409, 'La compra ya se encuentra en ese estado');
-    }
+  async closeWithShortage(purchaseId: string, user: AuthUser) {
+    return this.closePurchase(purchaseId, user, 'shortage');
+  }
 
-    const allowedTransitions: Record<PurchaseStatus, PurchaseStatus[]> = {
-      [PurchaseStatus.PENDIENTE]: [PurchaseStatus.RECIBIDA, PurchaseStatus.CANCELADA],
-      [PurchaseStatus.RECIBIDA]: [],
-      [PurchaseStatus.CANCELADA]: [],
-    };
+  async closeComplete(purchaseId: string, user: AuthUser) {
+    return this.closePurchase(purchaseId, user, 'complete');
+  }
 
-    if (!allowedTransitions[current].includes(next)) {
-      throw new HttpError(409, 'Transicion de estado invalida');
-    }
+  private async closePurchase(purchaseId: string, user: AuthUser, mode: 'shortage' | 'complete') {
+    const scope = getTenantScope(user);
+    return sequelize.transaction(async (transaction: Transaction) => {
+      const locked = await this.purchaseRepository.lockById(purchaseId, scope, transaction);
+      if (!locked) throw new HttpError(404, 'Compra no encontrada');
+      const purchase = await this.purchaseRepository.findByIdWithDetails(purchaseId, scope, transaction);
+      if (!purchase) throw new HttpError(404, 'Compra no encontrada');
+
+      const remaining = (purchase.details ?? []).reduce(
+        (sum, detail) => sum + Math.max(0, Number(detail.quantity) - Number(detail.receivedQuantity ?? 0)),
+        0,
+      );
+      let nextStatus: PurchaseStatus;
+      if (mode === 'shortage') {
+        if (remaining <= 0) throw new HttpError(409, 'No hay faltantes pendientes para cerrar esta compra.');
+        nextStatus = getPurchaseState(purchase.status).closeWithShortage();
+      } else {
+        if (remaining > 0) {
+          throw new HttpError(409, 'Primero debes recibir las cantidades pendientes o cerrar con faltante.');
+        }
+        nextStatus = getPurchaseState(purchase.status).close();
+      }
+
+      await this.purchaseRepository.updateStatus(purchase.id, nextStatus, transaction);
+      const updated = await this.purchaseRepository.findByIdWithDetails(purchase.id, scope, transaction);
+      if (!updated) throw new HttpError(500, 'No fue posible recuperar la compra actualizada');
+      return updated;
+    });
+  }
+
+  async cancelPurchase(purchaseId: string, user: AuthUser) {
+    const scope = getTenantScope(user);
+    return sequelize.transaction(async (transaction: Transaction) => {
+      const locked = await this.purchaseRepository.lockById(purchaseId, scope, transaction);
+      if (!locked) throw new HttpError(404, 'Compra no encontrada');
+      const status = getPurchaseState(locked.status).cancel();
+      await this.purchaseRepository.updateStatus(purchaseId, status, transaction);
+      const updated = await this.purchaseRepository.findByIdWithDetails(purchaseId, scope, transaction);
+      if (!updated) throw new HttpError(500, 'No fue posible recuperar la compra actualizada');
+      return updated;
+    });
   }
 
   private async validateCreatePayload(payload: CreatePurchaseDto, companyId: string): Promise<void> {

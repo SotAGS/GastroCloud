@@ -39,6 +39,18 @@ export class PurchaseRepository {
     });
   }
 
+  async lockById(id: string, scope: TenantScope, transaction: Transaction): Promise<Purchase | null> {
+    return Purchase.findOne({
+      where: {
+        id,
+        companyId: scope.companyId,
+        ...(scope.localId ? { localId: scope.localId } : {}),
+      },
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+  }
+
   async createWithDetails(
     payload: CreatePurchaseDto,
     actorUserId: string,
@@ -79,11 +91,14 @@ export class PurchaseRepository {
   }
 
   async updateStatus(id: string, status: PurchaseStatus, transaction: Transaction): Promise<void> {
+    const changes: { status: PurchaseStatus; receivedAt?: Date | null } = { status };
+    if ([PurchaseStatus.COMPLETA, PurchaseStatus.RECIBIDA].includes(status)) {
+      changes.receivedAt = new Date();
+    } else if (status !== PurchaseStatus.CERRADA) {
+      changes.receivedAt = null;
+    }
     await Purchase.update(
-      {
-        status,
-        receivedAt: status === PurchaseStatus.RECIBIDA ? new Date() : null,
-      },
+      changes,
       { where: { id }, transaction },
     );
   }

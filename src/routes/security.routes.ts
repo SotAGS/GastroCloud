@@ -92,8 +92,15 @@ router.put(
   (req: Request, res: Response, next: NextFunction) => securityController.updateUser(req, res, next),
 );
 
-router.delete('/usuarios/:id', requireAuth, requirePermission('seguridad:manage-users'), (req, res, next) =>
+router.delete('/usuarios/:id', requireAuth, requireRole(UserRole.ADMIN), requirePermission('seguridad:manage-users'), (req, res, next) =>
   securityController.deleteUser(req, res, next),
+);
+
+router.post('/usuarios/:id/baja', requireAuth, requireRole(UserRole.ADMIN), requirePermission('seguridad:manage-users'), (req, res, next) =>
+  securityController.setUserDeletedState(req, res, next),
+);
+router.post('/usuarios/:id/recuperar', requireAuth, requireRole(UserRole.ADMIN), requirePermission('seguridad:manage-users'), (req, res, next) =>
+  securityController.setUserDeletedState(req, res, next),
 );
 
 router.patch(

@@ -8,7 +8,7 @@ const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => (
 }[character]));
 const productOptions = (products || []).map((product) => {
   const quantity = Number(product.stocks?.[0]?.currentQuantity || 0);
-  return '<option value="' + escapeHtml(product.id) + '" data-price="' + Number(product.salePrice).toFixed(2) + '">' + escapeHtml(product.name) + ' — disponible: ' + quantity.toFixed(3) + '</option>';
+  return '<option value="' + escapeHtml(product.id) + '" data-price="' + Number(product.salePrice).toFixed(2) + '">' + escapeHtml(product.name) + (product.hasRecipe ? ' — con receta' : ' — disponible: ' + formatQuantity(quantity)) + '</option>';
 }).join('');
 %>
 <%- include('../layouts/app-shell', {
@@ -16,7 +16,7 @@ const productOptions = (products || []).map((product) => {
   body: `
     <section class="panel-card">
       <h2 class="section-title mb-2">Registrar venta</h2>
-      <p class="mb-3">Solo se pueden elegir productos con stock positivo. El inventario se vuelve a validar al confirmar.</p>
+      <p class="mb-3">El stock se valida al confirmar. Los productos con receta descuentan automáticamente sus ingredientes.</p>
       ${
         products.length === 0
           ? '<p class="alert alert-info">No hay productos con stock disponible en esta sucursal.</p>'

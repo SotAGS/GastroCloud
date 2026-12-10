@@ -4,6 +4,25 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character
 }[character]));
 const newUserRoles = typeof assignableRoles === 'undefined' ? roles : assignableRoles;
 const form = typeof createUserForm === 'undefined' ? null : createUserForm;
+const permissionLabels = {
+  'dashboard:view': 'Ver el panel principal',
+  'ventas:view': 'Ver ventas',
+  'ventas:create': 'Registrar ventas',
+  'compras:view': 'Ver compras',
+  'compras:create': 'Registrar compras',
+  'compras:update-status': 'Recibir o cancelar compras',
+  'stock:view': 'Consultar el stock',
+  'stock:manage-minimum': 'Configurar avisos de stock bajo',
+  'catalog:read': 'Ver productos, categorías y proveedores',
+  'catalog:manage-products': 'Crear y editar productos',
+  'catalog:manage-categories': 'Crear y editar categorías',
+  'catalog:manage-suppliers': 'Crear y editar proveedores',
+  'reportes:view': 'Ver reportes',
+  'seguridad:view': 'Ver usuarios y roles',
+  'seguridad:manage-users': 'Crear y administrar usuarios',
+  'seguridad:manage-roles': 'Crear y editar roles',
+  'seguridad:manage-permissions': 'Elegir qué puede hacer cada rol',
+};
 %>
 <%- include('../layouts/app-shell', {
   title: 'Seguridad y roles',
@@ -79,7 +98,8 @@ const form = typeof createUserForm === 'undefined' ? null : createUserForm;
               <th>Email de recuperación</th>
               <th>Rol</th>
               <th>Sucursal</th>
-              <th>Activo</th>
+              <th>Acceso</th>
+              <th>Estado</th>
               <th>Ultimo login</th>
               <th>Acciones</th>
             </tr>
@@ -89,12 +109,12 @@ const form = typeof createUserForm === 'undefined' ? null : createUserForm;
               .map(
                 (row) => `
                   <tr>
-                    <td><input class="form-control form-control-sm" name="fullName" value="${escapeHtml(row.fullName)}" form="update-user-${escapeHtml(row.id)}" required ${user?.role !== 'ADMIN' && row.roleName === 'ADMIN' ? 'disabled' : ''} /></td>
-                    <td><input class="form-control form-control-sm" name="username" value="${escapeHtml(row.username)}" form="update-user-${escapeHtml(row.id)}" required ${user?.role !== 'ADMIN' && row.roleName === 'ADMIN' ? 'disabled' : ''} /></td>
-                    <td><input class="form-control form-control-sm" type="email" name="email" value="${escapeHtml(row.email)}" form="update-user-${escapeHtml(row.id)}" required ${user?.role !== 'ADMIN' && row.roleName === 'ADMIN' ? 'disabled' : ''} /></td>
-                    <td><input class="form-control form-control-sm" type="email" name="recoveryEmail" value="${escapeHtml(row.recoveryEmail || '')}" maxlength="120" form="update-user-${escapeHtml(row.id)}" ${user?.role !== 'ADMIN' ? 'readonly' : ''} /></td>
+                    <td><input class="form-control form-control-sm" name="fullName" value="${escapeHtml(row.fullName)}" form="update-user-${escapeHtml(row.id)}" required ${row.isDeleted || (user?.role !== 'ADMIN' && row.roleName === 'ADMIN') ? 'disabled' : ''} /></td>
+                    <td><input class="form-control form-control-sm" name="username" value="${escapeHtml(row.username)}" form="update-user-${escapeHtml(row.id)}" required ${row.isDeleted || (user?.role !== 'ADMIN' && row.roleName === 'ADMIN') ? 'disabled' : ''} /></td>
+                    <td><input class="form-control form-control-sm" type="email" name="email" value="${escapeHtml(row.email)}" form="update-user-${escapeHtml(row.id)}" required ${row.isDeleted || (user?.role !== 'ADMIN' && row.roleName === 'ADMIN') ? 'disabled' : ''} /></td>
+                    <td><input class="form-control form-control-sm" type="email" name="recoveryEmail" value="${escapeHtml(row.recoveryEmail || '')}" maxlength="120" form="update-user-${escapeHtml(row.id)}" ${row.isDeleted || user?.role !== 'ADMIN' ? 'readonly' : ''} /></td>
                     <td>
-                      <select name="roleId" class="form-select form-select-sm" aria-label="Rol usuario ${escapeHtml(row.username)}" form="update-user-${escapeHtml(row.id)}" ${user?.role !== 'ADMIN' && row.roleName === 'ADMIN' ? 'disabled' : ''}>
+                        <select name="roleId" class="form-select form-select-sm" aria-label="Rol usuario ${escapeHtml(row.username)}" form="update-user-${escapeHtml(row.id)}" ${row.isDeleted || (user?.role !== 'ADMIN' && row.roleName === 'ADMIN') ? 'disabled' : ''}>
                           ${(roles || [])
                             .map(
                               (role) =>
@@ -104,7 +124,7 @@ const form = typeof createUserForm === 'undefined' ? null : createUserForm;
                       </select>
                       </td>
                       <td>
-                        <select name="localId" class="form-select form-select-sm" aria-label="Sucursal usuario ${escapeHtml(row.username)}" form="update-user-${escapeHtml(row.id)}" ${user?.role !== 'ADMIN' && row.roleName === 'ADMIN' ? 'disabled' : ''}>
+                        <select name="localId" class="form-select form-select-sm" aria-label="Sucursal usuario ${escapeHtml(row.username)}" form="update-user-${escapeHtml(row.id)}" ${row.isDeleted || (user?.role !== 'ADMIN' && row.roleName === 'ADMIN') ? 'disabled' : ''}>
                           ${(locals || [])
                             .map((local) => `<option value="${escapeHtml(local.id)}" ${row.localId === local.id ? 'selected' : ''}>${escapeHtml(local.name)}</option>`)
                             .join('')}
@@ -117,27 +137,29 @@ const form = typeof createUserForm === 'undefined' ? null : createUserForm;
                             type="checkbox"
                             name="isActive"
                             ${row.isActive ? 'checked' : ''}
+                            ${row.isDeleted ? 'disabled' : ''}
                             ${user?.role !== 'ADMIN' && row.roleName === 'ADMIN' ? 'disabled' : ''}
                             aria-label="Estado usuario ${escapeHtml(row.username)}"
                           form="update-user-${escapeHtml(row.id)}"
                           />
                         </div>
                       </td>
+                      <td><span class="status-pill">${row.isDeleted ? 'Baja lógica' : row.isActive ? 'Activo' : 'Inactivo'}</span></td>
                       <td>${row.lastLoginAt ? escapeHtml(new Date(row.lastLoginAt).toLocaleString('es-AR')) : '-'}</td>
                       <td>
                         <div class="d-flex gap-2">
                         <div>
-                          <input class="form-control form-control-sm" type="password" name="password" placeholder="Nueva clave (opcional)" form="update-user-${escapeHtml(row.id)}" data-password-warning-input ${user?.role !== 'ADMIN' && row.roleName === 'ADMIN' ? 'disabled' : ''} />
+                          <input class="form-control form-control-sm" type="password" name="password" placeholder="Nueva clave (opcional)" form="update-user-${escapeHtml(row.id)}" data-password-warning-input ${row.isDeleted || (user?.role !== 'ADMIN' && row.roleName === 'ADMIN') ? 'disabled' : ''} />
                           <small class="text-warning small" data-password-warning hidden>Es corta e insegura, pero puedes usarla para el prototipo.</small>
                         </div>
                         <form id="update-user-${escapeHtml(row.id)}" method="post" action="/seguridad/usuarios/${escapeHtml(row.id)}">
                           <input type="hidden" name="_method" value="PUT" />
-                          <button class="btn btn-sm btn-outline-light" type="submit" ${user?.role !== 'ADMIN' && row.roleName === 'ADMIN' ? 'disabled' : ''}>Guardar</button>
+                          <button class="btn btn-sm btn-outline-light" type="submit" ${row.isDeleted || (user?.role !== 'ADMIN' && row.roleName === 'ADMIN') ? 'disabled' : ''}>Guardar</button>
                         </form>
-                        <form method="post" action="/seguridad/usuarios/${escapeHtml(row.id)}" onsubmit="return confirm('¿Eliminar este usuario?');">
-                          <input type="hidden" name="_method" value="DELETE" />
-                          <button class="btn btn-sm btn-outline-danger" type="submit" ${user?.role !== 'ADMIN' && row.roleName === 'ADMIN' ? 'disabled' : ''}>Eliminar</button>
-                        </form>
+                        ${user?.role === 'ADMIN' ? `<details class="position-relative"><summary class="btn btn-sm btn-outline-light">Opciones</summary><div class="dropdown-menu show p-2 mt-1" style="min-width:220px;z-index:5">
+                          ${!row.isDeleted ? `<form method="post" action="/seguridad/usuarios/${escapeHtml(row.id)}/baja" onsubmit="return confirm('¿Dar de baja a ${escapeHtml(row.fullName)}? Ya no podrá iniciar sesión y su historial se conservará.')"><button class="dropdown-item text-warning" type="submit">Dar de baja</button></form>` : `<form method="post" action="/seguridad/usuarios/${escapeHtml(row.id)}/recuperar" onsubmit="return confirm('¿Recuperar a ${escapeHtml(row.fullName)} y habilitar su cuenta?')"><button class="dropdown-item" type="submit">Recuperar usuario</button></form>`}
+                          <hr class="dropdown-divider"/><form method="post" action="/seguridad/usuarios/${escapeHtml(row.id)}" onsubmit="return confirm('El borrado definitivo no se puede deshacer. Si el usuario tiene historial, se conservará y no podrá borrarse. ¿Continuar?')"><input type="hidden" name="_method" value="DELETE"/><button class="dropdown-item text-danger" type="submit">Eliminar definitivamente</button></form>
+                        </div></details>` : ''}
                       </div>
                       </td>
                   </tr>
@@ -169,7 +191,7 @@ const form = typeof createUserForm === 'undefined' ? null : createUserForm;
             <tr>
               <th>Rol</th>
               <th>Descripcion</th>
-              <th>Permisos especificos</th>
+              <th>Permisos del rol</th>
               <th>Acciones</th>
             </tr>
           </thead>
@@ -202,7 +224,7 @@ const form = typeof createUserForm === 'undefined' ? null : createUserForm;
                                     ${role.permissions.includes(permission) ? 'checked' : ''}
                                     ${role.name === 'ADMIN' ? 'disabled' : ''}
                                   />
-                                  <span class="form-check-label small">${escapeHtml(permission)}</span>
+                                  <span class="form-check-label small">${escapeHtml(permissionLabels[permission] || 'Permiso del sistema')}</span>
                                 </label>
                               `,
                             )

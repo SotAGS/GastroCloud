@@ -33,6 +33,12 @@ export const productValidator = [
     .toFloat(),
 ];
 
+export const recipeIngredientValidator = [
+  body('ingredientProductId').isUUID().withMessage('Selecciona una materia prima.'),
+  body('quantity').isDecimal({ decimal_digits: '0,3' }).isFloat({ gt: 0 }).withMessage('Indica una cantidad mayor que cero, con hasta tres decimales.').toFloat(),
+];
+export const recipeIngredientIdValidator = [param('ingredientId').isUUID().withMessage('Identificador de materia prima inválido.')];
+
 export const supplierValidator = [
   body('businessName').trim().notEmpty().isLength({ max: 150 }).withMessage('El nombre es obligatorio.'),
   body('taxId').optional({ values: 'falsy' }).trim().isLength({ max: 30 }),

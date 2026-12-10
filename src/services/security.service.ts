@@ -1,6 +1,6 @@
 import bcrypt from 'bcrypt';
 import { Op } from 'sequelize';
-import { Role, RolePermission, User, Company, Local } from '../models';
+import { AuditEvent, InventoryMovement, Purchase, Role, RolePermission, Sale, SupportAccount, User, Company, Local } from '../models';
 import { UserRepository } from '../repositories/user.repository';
 import { HttpError } from '../utils/http-error.util';
 import { SubscriptionPlan } from '../enums/subscription-plan.enum';
@@ -57,6 +57,7 @@ const DEFAULT_PERMISSIONS = [
   'compras:create',
   'compras:update-status',
   'stock:view',
+  'stock:manage-minimum',
   'catalog:read',
   'catalog:manage-products',
   'catalog:manage-categories',
@@ -115,6 +116,7 @@ export class SecurityService {
       roleId: user.roleId,
       roleName: user.role?.name ?? null,
       lastLoginAt: user.lastLoginAt,
+      isDeleted: Boolean(user.getDataValue('deletedAt')),
     }));
   }
 
@@ -212,6 +214,7 @@ export class SecurityService {
     if (!user) {
       throw new HttpError(404, 'Usuario no encontrado.');
     }
+    if (user.getDataValue('deletedAt')) throw new HttpError(409, 'Recupera primero al usuario para poder editarlo.');
 
     await this.ensureUniqueUserFields(payload.username, payload.email, user.id);
     const recoveryEmail = payload.recoveryEmail === undefined
@@ -265,9 +268,50 @@ export class SecurityService {
       throw new HttpError(404, 'Usuario no encontrado.');
     }
     this.preventManagerAdminChange(actorRole, user.role?.name ?? null);
-
     await this.guardLastAdminRule(user.id, user.companyId, user.role?.name ?? null, null, false);
-    await user.destroy();
+    const [sales, purchases, movements, auditEvents] = await Promise.all([
+      Sale.count({ where: { createdByUserId: user.id } }),
+      Purchase.count({ where: { createdByUserId: user.id } }),
+      InventoryMovement.count({ where: { createdByUserId: user.id } }),
+      AuditEvent.count({ where: { userId: user.id } }),
+    ]);
+    if (sales || purchases || movements || auditEvents) {
+      throw new HttpError(409, 'Este usuario tiene historial de ventas, compras, stock o auditoría. Puedes darle de baja, pero no borrarlo definitivamente.');
+    }
+    await sequelize.transaction(async (transaction) => {
+      await SupportAccount.destroy({ where: { userId: user.id }, transaction });
+      await user.destroy({ force: true, transaction });
+    });
+  }
+
+  async deactivateUser(userId: string, companyId: string, actorRole: string = UserRole.ADMIN): Promise<void> {
+    const user = await this.userRepository.findById(userId, companyId);
+    if (!user) throw new HttpError(404, 'Usuario no encontrado.');
+    if (user.getDataValue('deletedAt')) throw new HttpError(409, 'El usuario ya está dado de baja.');
+    this.preventManagerAdminChange(actorRole, user.role?.name ?? null);
+    await this.guardLastAdminRule(user.id, user.companyId, user.role?.name ?? null, user.role?.name ?? null, false);
+    user.isActive = false;
+    user.authVersion += 1;
+    user.resetTokenHash = null;
+    user.resetExpiresAt = null;
+    user.resetRequestedAt = null;
+    await sequelize.transaction(async (transaction) => {
+      await user.save({ transaction });
+      await user.destroy({ transaction });
+    });
+  }
+
+  async restoreUser(userId: string, companyId: string, actorRole: string = UserRole.ADMIN): Promise<void> {
+    const user = await this.userRepository.findById(userId, companyId);
+    if (!user) throw new HttpError(404, 'Usuario no encontrado.');
+    this.preventManagerAdminChange(actorRole, user.role?.name ?? null);
+    if (user.deletedAt) await user.restore();
+    user.isActive = true;
+    user.authVersion += 1;
+    user.resetTokenHash = null;
+    user.resetExpiresAt = null;
+    user.resetRequestedAt = null;
+    await user.save();
   }
 
   async updateUserSecurity(
@@ -280,6 +324,7 @@ export class SecurityService {
     if (!user) {
       throw new HttpError(404, 'Usuario no encontrado.');
     }
+    if (user.getDataValue('deletedAt')) throw new HttpError(409, 'Recupera primero al usuario para poder editarlo.');
 
     const role = await Role.findByPk(payload.roleId);
     if (!role || !this.canAssignRoleToCompany(role, companyId, actorRole, user.roleId)) {

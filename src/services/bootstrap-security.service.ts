@@ -38,6 +38,7 @@ export class BootstrapSecurityService {
       'compras:create',
       'compras:update-status',
       'stock:view',
+      'stock:manage-minimum',
       'seguridad:view',
       'seguridad:manage-users',
       'seguridad:manage-roles',

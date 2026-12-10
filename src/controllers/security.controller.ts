@@ -114,6 +114,27 @@ export class SecurityController {
       );
       res.redirect('/seguridad');
     } catch (error) {
+      if (error instanceof HttpError) {
+        try { await this.renderDashboard(req, res, error.statusCode, error.message); } catch (renderError) { next(renderError); }
+        return;
+      }
+      next(error);
+    }
+  }
+
+  async setUserDeletedState(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = String(req.params.id);
+      const companyId = String(req.session.user?.companyId ?? '');
+      const actorRole = req.session.user?.role;
+      if (req.path.endsWith('/recuperar')) await this.securityService.restoreUser(userId, companyId, actorRole);
+      else await this.securityService.deactivateUser(userId, companyId, actorRole);
+      res.redirect('/seguridad');
+    } catch (error) {
+      if (error instanceof HttpError) {
+        try { await this.renderDashboard(req, res, error.statusCode, error.message); } catch (renderError) { next(renderError); }
+        return;
+      }
       next(error);
     }
   }

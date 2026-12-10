@@ -9,6 +9,8 @@ import {
   categoryValidator,
   productValidator,
   supplierValidator,
+  recipeIngredientValidator,
+  recipeIngredientIdValidator,
 } from '../validators/catalog.validator';
 
 const router = Router();
@@ -31,6 +33,9 @@ router.patch('/productos/:id/estado', ...manageProducts, catalogIdValidator, act
 router.delete('/productos/:id', ...manageProducts, catalogIdValidator, handleValidation, (req: Request, res: Response, next: NextFunction) =>
   controller.permanentlyDeleteProduct(req, res, next),
 );
+router.get('/productos/:id/receta', ...manageProducts, catalogIdValidator, handleValidation, (req: Request, res: Response, next: NextFunction) => controller.productRecipe(req, res, next));
+router.post('/productos/:id/receta', ...manageProducts, catalogIdValidator, recipeIngredientValidator, handleValidation, (req: Request, res: Response, next: NextFunction) => controller.addRecipeIngredient(req, res, next));
+router.delete('/productos/:id/receta/:ingredientId', ...manageProducts, catalogIdValidator, recipeIngredientIdValidator, handleValidation, (req: Request, res: Response, next: NextFunction) => controller.removeRecipeIngredient(req, res, next));
 
 router.get('/categorias', ...read, (req, res, next) => controller.categories(req, res, next));
 router.post('/categorias', ...manageCategories, categoryValidator, handleValidation, (req: Request, res: Response, next: NextFunction) =>

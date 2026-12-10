@@ -2,7 +2,7 @@ import { Op, Transaction } from 'sequelize';
 import { sequelize } from '../config/database.config';
 import { InventoryMovementType, InventoryOriginType } from '../enums/inventory-movement.enum';
 import { AuthUser } from '../interfaces/auth-user.interface';
-import { Category, InventoryMovement, Local, Product, PurchaseDetail, SaleDetail, Stock, Supplier } from '../models';
+import { Category, InventoryMovement, Local, Product, ProductRecipeItem, PurchaseDetail, SaleDetail, Stock, Supplier } from '../models';
 import { HttpError } from '../utils/http-error.util';
 import { normalizeText } from '../utils/string.util';
 import { getTenantScope } from '../utils/tenant-scope.util';
@@ -17,6 +17,11 @@ interface ProductInput {
   salePrice: number;
   initialQuantity: number;
   currentQuantity?: number;
+}
+
+interface ProductRecipeInput {
+  ingredientProductId: string;
+  quantity: number;
 }
 
 interface CategoryInput {
@@ -240,6 +245,12 @@ export class CatalogService {
         lock: transaction.LOCK.UPDATE,
       });
       if (!product) throw new HttpError(404, 'Producto no encontrado en la empresa.');
+      if (product.unit !== payload.unit && await ProductRecipeItem.count({
+        where: { companyId: scope.companyId, [Op.or]: [{ productId }, { ingredientProductId: productId }] },
+        transaction,
+      })) {
+        throw new HttpError(409, 'No se puede cambiar la unidad de un producto que participa en una receta.');
+      }
       const category = await Category.findOne({
         where: { id: payload.categoryId, companyId: scope.companyId, localId: { [Op.not]: null }, isActive: true },
         transaction,
@@ -321,6 +332,89 @@ export class CatalogService {
     await product.save();
   }
 
+  async getProductRecipe(user: AuthUser, productId: string) {
+    const scope = getTenantScope(user);
+    const product = await Product.findOne({
+      where: { id: productId, companyId: scope.companyId, localId: { [Op.not]: null } },
+      paranoid: false,
+    });
+    if (!product) throw new HttpError(404, 'Producto no encontrado.');
+
+    const recipeItems = await ProductRecipeItem.findAll({
+      where: { companyId: scope.companyId, productId },
+      include: [{ model: Product, as: 'ingredient', attributes: ['id', 'name', 'unit', 'isActive'], required: false }],
+      order: [['createdAt', 'ASC']],
+    });
+    const activeProducts = await Product.findAll({
+      where: { companyId: scope.companyId, localId: { [Op.not]: null }, isActive: true, id: { [Op.ne]: productId } },
+      order: [['name', 'ASC']],
+    });
+    const nestedRecipes = await ProductRecipeItem.findAll({
+      where: { companyId: scope.companyId, productId: { [Op.in]: activeProducts.map((item) => item.id) } },
+      attributes: ['productId'],
+    });
+    const productsWithRecipe = new Set(nestedRecipes.map((item) => item.productId));
+    const availableIngredients = activeProducts.filter((item) => !productsWithRecipe.has(item.id));
+    return { product, recipeItems, availableIngredients };
+  }
+
+  async saveProductRecipeItem(user: AuthUser, productId: string, payload: ProductRecipeInput): Promise<void> {
+    const scope = getTenantScope(user);
+    if (!Number.isFinite(payload.quantity) || payload.quantity <= 0 || Number(payload.quantity.toFixed(3)) !== payload.quantity) {
+      throw new HttpError(400, 'La cantidad por producto vendido debe ser mayor que cero y tener hasta tres decimales.');
+    }
+
+    await sequelize.transaction(async (transaction) => {
+      const product = await Product.findOne({
+        where: { id: productId, companyId: scope.companyId, localId: { [Op.not]: null }, isActive: true },
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+      if (!product) throw new HttpError(404, 'Activa el producto antes de configurar su receta.');
+      if (product.id === payload.ingredientProductId) throw new HttpError(400, 'Un producto no puede ser ingrediente de sí mismo.');
+      if (await ProductRecipeItem.count({
+        where: { companyId: scope.companyId, ingredientProductId: product.id },
+        transaction,
+      })) {
+        throw new HttpError(409, 'Este producto ya se usa como materia prima y no puede tener su propia receta.');
+      }
+
+      const ingredient = await Product.findOne({
+        where: { id: payload.ingredientProductId, companyId: scope.companyId, localId: { [Op.not]: null }, isActive: true },
+        transaction,
+      });
+      if (!ingredient) throw new HttpError(404, 'Elige una materia prima activa de esta empresa.');
+      if (await ProductRecipeItem.count({
+        where: { companyId: scope.companyId, productId: ingredient.id },
+        transaction,
+      })) {
+        throw new HttpError(409, 'Elige una materia prima sin receta propia.');
+      }
+
+      const [recipeItem, created] = await ProductRecipeItem.findOrCreate({
+        where: { companyId: scope.companyId, productId: product.id, ingredientProductId: ingredient.id },
+        defaults: {
+          companyId: scope.companyId,
+          productId: product.id,
+          ingredientProductId: ingredient.id,
+          quantity: payload.quantity,
+        },
+        transaction,
+      });
+      if (!created) {
+        recipeItem.quantity = payload.quantity;
+        await recipeItem.save({ transaction });
+      }
+    });
+  }
+
+  async removeProductRecipeItem(user: AuthUser, productId: string, ingredientProductId: string): Promise<void> {
+    const scope = getTenantScope(user);
+    const item = await ProductRecipeItem.findOne({ where: { companyId: scope.companyId, productId, ingredientProductId } });
+    if (!item) throw new HttpError(404, 'La materia prima no está en la receta.');
+    await item.destroy();
+  }
+
   async permanentlyDeleteProduct(user: AuthUser, productId: string) {
     await sequelize.transaction(async (transaction) => {
       const scope = getTenantScope(user);
@@ -336,10 +430,14 @@ export class CatalogService {
       });
       if (!product) throw new HttpError(404, 'Producto no encontrado.');
       if (!product.localId) throw new HttpError(409, 'No se puede borrar un producto histórico sin sucursal asignada.');
-      const [sales, purchases, movements, stocks] = await Promise.all([
+      const [sales, purchases, movements, recipeReferences, stocks] = await Promise.all([
         SaleDetail.count({ where: { productId }, transaction }),
         PurchaseDetail.count({ where: { productId }, transaction }),
         InventoryMovement.count({ where: { productId }, transaction }),
+        ProductRecipeItem.count({
+          where: { companyId: scope.companyId, [Op.or]: [{ productId }, { ingredientProductId: productId }] },
+          transaction,
+        }),
         Stock.findAll({
           where: { productId },
           transaction,
@@ -350,6 +448,7 @@ export class CatalogService {
         sales ||
         purchases ||
         movements ||
+        recipeReferences ||
         stocks.some(
           (stock) => Number(stock.currentQuantity) !== 0,
         )
