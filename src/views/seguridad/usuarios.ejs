@@ -98,7 +98,6 @@ const permissionLabels = {
               <th>Email de recuperación</th>
               <th>Rol</th>
               <th>Sucursal</th>
-              <th>Acceso</th>
               <th>Estado</th>
               <th>Ultimo login</th>
               <th>Acciones</th>
@@ -131,20 +130,10 @@ const permissionLabels = {
                         </select>
                       </td>
                       <td>
-                        <div class="form-check form-switch m-0">
-                          <input
-                            class="form-check-input"
-                            type="checkbox"
-                            name="isActive"
-                            ${row.isActive ? 'checked' : ''}
-                            ${row.isDeleted ? 'disabled' : ''}
-                            ${user?.role !== 'ADMIN' && row.roleName === 'ADMIN' ? 'disabled' : ''}
-                            aria-label="Estado usuario ${escapeHtml(row.username)}"
-                          form="update-user-${escapeHtml(row.id)}"
-                          />
-                        </div>
+                        ${user?.role === 'ADMIN'
+                          ? `<button type="button" class="status-pill user-state-button" data-user-state data-user-id="${escapeHtml(row.id)}" data-user-name="${escapeHtml(row.fullName)}" data-user-deleted="${row.isDeleted ? 'true' : 'false'}" data-user-active="${row.isActive ? 'true' : 'false'}">${row.isDeleted ? 'Baja lógica' : row.isActive ? 'Activo' : 'Inactivo'}</button>`
+                          : `<span class="status-pill">${row.isDeleted ? 'Baja lógica' : row.isActive ? 'Activo' : 'Inactivo'}</span>`}
                       </td>
-                      <td><span class="status-pill">${row.isDeleted ? 'Baja lógica' : row.isActive ? 'Activo' : 'Inactivo'}</span></td>
                       <td>${row.lastLoginAt ? escapeHtml(new Date(row.lastLoginAt).toLocaleString('es-AR')) : '-'}</td>
                       <td>
                         <div class="d-flex gap-2">
@@ -154,12 +143,9 @@ const permissionLabels = {
                         </div>
                         <form id="update-user-${escapeHtml(row.id)}" method="post" action="/seguridad/usuarios/${escapeHtml(row.id)}">
                           <input type="hidden" name="_method" value="PUT" />
+                          ${row.isActive ? `<input type="hidden" name="isActive" value="on" />` : ''}
                           <button class="btn btn-sm btn-outline-light" type="submit" ${row.isDeleted || (user?.role !== 'ADMIN' && row.roleName === 'ADMIN') ? 'disabled' : ''}>Guardar</button>
                         </form>
-                        ${user?.role === 'ADMIN' ? `<details class="position-relative"><summary class="btn btn-sm btn-outline-light">Opciones</summary><div class="dropdown-menu show p-2 mt-1" style="min-width:220px;z-index:5">
-                          ${!row.isDeleted ? `<form method="post" action="/seguridad/usuarios/${escapeHtml(row.id)}/baja" onsubmit="return confirm('¿Dar de baja a ${escapeHtml(row.fullName)}? Ya no podrá iniciar sesión y su historial se conservará.')"><button class="dropdown-item text-warning" type="submit">Dar de baja</button></form>` : `<form method="post" action="/seguridad/usuarios/${escapeHtml(row.id)}/recuperar" onsubmit="return confirm('¿Recuperar a ${escapeHtml(row.fullName)} y habilitar su cuenta?')"><button class="dropdown-item" type="submit">Recuperar usuario</button></form>`}
-                          <hr class="dropdown-divider"/><form method="post" action="/seguridad/usuarios/${escapeHtml(row.id)}" onsubmit="return confirm('El borrado definitivo no se puede deshacer. Si el usuario tiene historial, se conservará y no podrá borrarse. ¿Continuar?')"><input type="hidden" name="_method" value="DELETE"/><button class="dropdown-item text-danger" type="submit">Eliminar definitivamente</button></form>
-                        </div></details>` : ''}
                       </div>
                       </td>
                   </tr>
@@ -169,6 +155,47 @@ const permissionLabels = {
           </tbody>
         </table>
       </div>
+
+      ${user?.role === 'ADMIN' ? `
+        <dialog class="user-state-dialog" id="user-state-dialog" aria-labelledby="user-state-dialog-title">
+          <h2 class="section-title h4" id="user-state-dialog-title">Estado del usuario</h2>
+          <p class="text-light-emphasis" id="user-state-dialog-description"></p>
+          <div class="user-state-dialog-actions">
+            <form id="user-deactivate-form" method="post"><button class="btn btn-warning w-100" type="submit">Dar de baja</button></form>
+            <form id="user-restore-form" method="post"><button class="btn btn-light w-100" type="submit">Recuperar usuario</button></form>
+            <form id="user-delete-form" method="post"><input type="hidden" name="_method" value="DELETE" /><button class="btn btn-outline-danger w-100" type="submit">Eliminar definitivamente</button></form>
+            <button class="btn btn-outline-light" type="button" data-close-user-state>Cancelar</button>
+          </div>
+        </dialog>
+        <script>
+          (() => {
+            const dialog = document.getElementById('user-state-dialog');
+            const description = document.getElementById('user-state-dialog-description');
+            const deactivateForm = document.getElementById('user-deactivate-form');
+            const restoreForm = document.getElementById('user-restore-form');
+            const deleteForm = document.getElementById('user-delete-form');
+            document.querySelectorAll('[data-user-state]').forEach((button) => {
+              button.addEventListener('click', () => {
+                const id = button.dataset.userId;
+                const name = button.dataset.userName;
+                const deleted = button.dataset.userDeleted === 'true';
+                document.getElementById('user-state-dialog-title').textContent = 'Estado de ' + name;
+                description.textContent = deleted
+                  ? 'La cuenta está dada de baja. Puedes recuperarla o eliminarla definitivamente.'
+                  : 'Elige una acción. La baja conserva el historial; la eliminación definitiva no se puede deshacer.';
+                deactivateForm.action = '/seguridad/usuarios/' + id + '/baja';
+                restoreForm.action = '/seguridad/usuarios/' + id + '/recuperar';
+                deleteForm.action = '/seguridad/usuarios/' + id;
+                deactivateForm.hidden = deleted;
+                restoreForm.hidden = !deleted;
+                dialog.showModal();
+              });
+            });
+            dialog.addEventListener('cancel', (event) => event.preventDefault());
+            dialog.querySelector('[data-close-user-state]').addEventListener('click', () => dialog.close());
+          })();
+        </script>
+      ` : ''}
 
       ${canManageRoles ? `<hr class="my-4" />
 

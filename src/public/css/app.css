@@ -158,6 +158,41 @@ body {
   font-size: 0.85rem;
 }
 
+.user-state-button {
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.user-state-button:hover,
+.user-state-button:focus-visible {
+  background: rgba(124, 228, 216, 0.12);
+  outline: 2px solid var(--accent-soft);
+  outline-offset: 2px;
+}
+
+.user-state-dialog {
+  width: min(440px, calc(100vw - 32px));
+  margin: auto;
+  padding: 24px;
+  color: var(--text-primary);
+  background: #0b1b30;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 18px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+}
+
+.user-state-dialog::backdrop {
+  background: rgba(0, 8, 18, 0.78);
+  backdrop-filter: blur(3px);
+}
+
+.user-state-dialog-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+}
+
 .login-body,
 .error-wrapper {
   display: grid;
