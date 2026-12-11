@@ -101,6 +101,10 @@ export class SecurityController {
 
       res.redirect('/seguridad');
     } catch (error) {
+      if (error instanceof HttpError) {
+        try { await this.renderDashboard(req, res, error.statusCode, error.message); } catch (renderError) { next(renderError); }
+        return;
+      }
       next(error);
     }
   }

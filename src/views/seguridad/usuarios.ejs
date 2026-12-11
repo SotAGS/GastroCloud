@@ -4,6 +4,32 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character
 }[character]));
 const newUserRoles = typeof assignableRoles === 'undefined' ? roles : assignableRoles;
 const form = typeof createUserForm === 'undefined' ? null : createUserForm;
+const activeUsers = (users || []).filter((row) => row.isActive && !row.isDeleted);
+const suspendedUsers = (users || []).filter((row) => !row.isActive || row.isDeleted);
+const renderUsersTable = (rows) => `
+  <div class="table-responsive">
+    <table class="table table-dark table-hover align-middle">
+      <thead><tr><th>Nombre</th><th>Usuario</th><th>Email</th><th>Email de recuperación</th><th>Rol</th><th>Sucursal</th><th>Estado</th><th>Último ingreso</th><th>Acciones</th></tr></thead>
+      <tbody>${rows.map((row) => `
+        <tr>
+          <td><input class="form-control form-control-sm" name="fullName" value="${escapeHtml(row.fullName)}" form="update-user-${escapeHtml(row.id)}" required ${user?.role !== 'ADMIN' && row.roleName === 'ADMIN' ? 'disabled' : ''} /></td>
+          <td><input class="form-control form-control-sm" name="username" value="${escapeHtml(row.username)}" form="update-user-${escapeHtml(row.id)}" required ${user?.role !== 'ADMIN' && row.roleName === 'ADMIN' ? 'disabled' : ''} /></td>
+          <td><input class="form-control form-control-sm" type="email" name="email" value="${escapeHtml(row.email)}" form="update-user-${escapeHtml(row.id)}" required ${user?.role !== 'ADMIN' && row.roleName === 'ADMIN' ? 'disabled' : ''} /></td>
+          <td><input class="form-control form-control-sm" type="email" name="recoveryEmail" value="${escapeHtml(row.recoveryEmail || '')}" maxlength="120" form="update-user-${escapeHtml(row.id)}" ${user?.role !== 'ADMIN' ? 'readonly' : ''} /></td>
+          <td><select name="roleId" class="form-select form-select-sm" aria-label="Rol usuario ${escapeHtml(row.username)}" form="update-user-${escapeHtml(row.id)}" ${user?.role !== 'ADMIN' && row.roleName === 'ADMIN' ? 'disabled' : ''}>${(roles || []).map((role) => `<option value="${escapeHtml(role.id)}" ${row.roleId === role.id ? 'selected' : ''}>${escapeHtml(role.name)}</option>`).join('')}</select></td>
+          <td><select name="localId" class="form-select form-select-sm" aria-label="Sucursal usuario ${escapeHtml(row.username)}" form="update-user-${escapeHtml(row.id)}" ${user?.role !== 'ADMIN' && row.roleName === 'ADMIN' ? 'disabled' : ''}>${(locals || []).map((local) => `<option value="${escapeHtml(local.id)}" ${row.localId === local.id ? 'selected' : ''}>${escapeHtml(local.name)}</option>`).join('')}</select></td>
+          <td>${user?.role === 'ADMIN'
+            ? `<button type="button" class="status-pill user-state-button" data-user-state data-user-id="${escapeHtml(row.id)}" data-user-name="${escapeHtml(row.fullName)}" data-user-deleted="${row.isDeleted ? 'true' : 'false'}" data-user-active="${row.isActive ? 'true' : 'false'}">${row.isDeleted ? 'Baja lógica' : row.isActive ? 'Activo' : 'Inactivo'}</button>`
+            : `<span class="status-pill">${row.isDeleted ? 'Baja lógica' : row.isActive ? 'Activo' : 'Inactivo'}</span>`}
+          </td>
+          <td>${row.lastLoginAt ? escapeHtml(new Date(row.lastLoginAt).toLocaleString('es-AR')) : '-'}</td>
+          <td><div class="d-flex gap-2">
+            <div><input class="form-control form-control-sm" type="password" name="password" placeholder="Nueva clave (opcional)" form="update-user-${escapeHtml(row.id)}" data-password-warning-input ${user?.role !== 'ADMIN' && row.roleName === 'ADMIN' ? 'disabled' : ''} /><small class="text-warning small" data-password-warning hidden>Es corta e insegura, pero puedes usarla para el prototipo.</small></div>
+            <form id="update-user-${escapeHtml(row.id)}" method="post" action="/seguridad/usuarios/${escapeHtml(row.id)}"><input type="hidden" name="_method" value="PUT" />${row.isActive ? `<input type="hidden" name="isActive" value="on" />` : ''}<button class="btn btn-sm btn-outline-light" type="submit" ${user?.role !== 'ADMIN' && row.roleName === 'ADMIN' ? 'disabled' : ''}>Guardar</button></form>
+          </div></td>
+        </tr>`).join('')}</tbody>
+    </table>
+  </div>`;
 const permissionLabels = {
   'dashboard:view': 'Ver el panel principal',
   'ventas:view': 'Ver ventas',
@@ -87,74 +113,11 @@ const permissionLabels = {
       </form>
 
       <h3 class="section-title h5 mb-2">Usuarios</h3>
+      ${activeUsers.length ? renderUsersTable(activeUsers) : '<p class="text-light-emphasis">No hay usuarios activos.</p>'}
 
-      <div class="table-responsive">
-        <table class="table table-dark table-hover align-middle">
-          <thead>
-            <tr>
-              <th>Nombre</th>
-              <th>Usuario</th>
-              <th>Email</th>
-              <th>Email de recuperación</th>
-              <th>Rol</th>
-              <th>Sucursal</th>
-              <th>Estado</th>
-              <th>Ultimo login</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${(users || [])
-              .map(
-                (row) => `
-                  <tr>
-                    <td><input class="form-control form-control-sm" name="fullName" value="${escapeHtml(row.fullName)}" form="update-user-${escapeHtml(row.id)}" required ${row.isDeleted || (user?.role !== 'ADMIN' && row.roleName === 'ADMIN') ? 'disabled' : ''} /></td>
-                    <td><input class="form-control form-control-sm" name="username" value="${escapeHtml(row.username)}" form="update-user-${escapeHtml(row.id)}" required ${row.isDeleted || (user?.role !== 'ADMIN' && row.roleName === 'ADMIN') ? 'disabled' : ''} /></td>
-                    <td><input class="form-control form-control-sm" type="email" name="email" value="${escapeHtml(row.email)}" form="update-user-${escapeHtml(row.id)}" required ${row.isDeleted || (user?.role !== 'ADMIN' && row.roleName === 'ADMIN') ? 'disabled' : ''} /></td>
-                    <td><input class="form-control form-control-sm" type="email" name="recoveryEmail" value="${escapeHtml(row.recoveryEmail || '')}" maxlength="120" form="update-user-${escapeHtml(row.id)}" ${row.isDeleted || user?.role !== 'ADMIN' ? 'readonly' : ''} /></td>
-                    <td>
-                        <select name="roleId" class="form-select form-select-sm" aria-label="Rol usuario ${escapeHtml(row.username)}" form="update-user-${escapeHtml(row.id)}" ${row.isDeleted || (user?.role !== 'ADMIN' && row.roleName === 'ADMIN') ? 'disabled' : ''}>
-                          ${(roles || [])
-                            .map(
-                              (role) =>
-                                `<option value="${escapeHtml(role.id)}" ${row.roleId === role.id ? 'selected' : ''}>${escapeHtml(role.name)}</option>`,
-                            )
-                            .join('')}
-                      </select>
-                      </td>
-                      <td>
-                        <select name="localId" class="form-select form-select-sm" aria-label="Sucursal usuario ${escapeHtml(row.username)}" form="update-user-${escapeHtml(row.id)}" ${row.isDeleted || (user?.role !== 'ADMIN' && row.roleName === 'ADMIN') ? 'disabled' : ''}>
-                          ${(locals || [])
-                            .map((local) => `<option value="${escapeHtml(local.id)}" ${row.localId === local.id ? 'selected' : ''}>${escapeHtml(local.name)}</option>`)
-                            .join('')}
-                        </select>
-                      </td>
-                      <td>
-                        ${user?.role === 'ADMIN'
-                          ? `<button type="button" class="status-pill user-state-button" data-user-state data-user-id="${escapeHtml(row.id)}" data-user-name="${escapeHtml(row.fullName)}" data-user-deleted="${row.isDeleted ? 'true' : 'false'}" data-user-active="${row.isActive ? 'true' : 'false'}">${row.isDeleted ? 'Baja lógica' : row.isActive ? 'Activo' : 'Inactivo'}</button>`
-                          : `<span class="status-pill">${row.isDeleted ? 'Baja lógica' : row.isActive ? 'Activo' : 'Inactivo'}</span>`}
-                      </td>
-                      <td>${row.lastLoginAt ? escapeHtml(new Date(row.lastLoginAt).toLocaleString('es-AR')) : '-'}</td>
-                      <td>
-                        <div class="d-flex gap-2">
-                        <div>
-                          <input class="form-control form-control-sm" type="password" name="password" placeholder="Nueva clave (opcional)" form="update-user-${escapeHtml(row.id)}" data-password-warning-input ${row.isDeleted || (user?.role !== 'ADMIN' && row.roleName === 'ADMIN') ? 'disabled' : ''} />
-                          <small class="text-warning small" data-password-warning hidden>Es corta e insegura, pero puedes usarla para el prototipo.</small>
-                        </div>
-                        <form id="update-user-${escapeHtml(row.id)}" method="post" action="/seguridad/usuarios/${escapeHtml(row.id)}">
-                          <input type="hidden" name="_method" value="PUT" />
-                          ${row.isActive ? `<input type="hidden" name="isActive" value="on" />` : ''}
-                          <button class="btn btn-sm btn-outline-light" type="submit" ${row.isDeleted || (user?.role !== 'ADMIN' && row.roleName === 'ADMIN') ? 'disabled' : ''}>Guardar</button>
-                        </form>
-                      </div>
-                      </td>
-                  </tr>
-                `,
-              )
-              .join('')}
-          </tbody>
-        </table>
-      </div>
+      <h3 class="section-title h5 mt-4 mb-2">Usuarios suspendidos</h3>
+      <p class="text-light-emphasis">Estas cuentas no pueden ingresar. Puedes editar sus datos o recuperarlas.</p>
+      ${suspendedUsers.length ? renderUsersTable(suspendedUsers) : '<p class="text-light-emphasis">No hay usuarios suspendidos.</p>'}
 
       ${user?.role === 'ADMIN' ? `
         <dialog class="user-state-dialog" id="user-state-dialog" aria-labelledby="user-state-dialog-title">
@@ -179,15 +142,16 @@ const permissionLabels = {
                 const id = button.dataset.userId;
                 const name = button.dataset.userName;
                 const deleted = button.dataset.userDeleted === 'true';
+                const suspended = deleted || button.dataset.userActive !== 'true';
                 document.getElementById('user-state-dialog-title').textContent = 'Estado de ' + name;
-                description.textContent = deleted
-                  ? 'La cuenta está dada de baja. Puedes recuperarla o eliminarla definitivamente.'
+                description.textContent = suspended
+                  ? 'La cuenta está suspendida. Puedes editar sus datos, recuperarla o eliminarla definitivamente.'
                   : 'Elige una acción. La baja conserva el historial; la eliminación definitiva no se puede deshacer.';
                 deactivateForm.action = '/seguridad/usuarios/' + id + '/baja';
                 restoreForm.action = '/seguridad/usuarios/' + id + '/recuperar';
                 deleteForm.action = '/seguridad/usuarios/' + id;
-                deactivateForm.hidden = deleted;
-                restoreForm.hidden = !deleted;
+                deactivateForm.hidden = suspended;
+                restoreForm.hidden = !suspended;
                 dialog.showModal();
               });
             });

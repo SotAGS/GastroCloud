@@ -17,12 +17,24 @@ import { handleValidation } from '../middlewares/validation.middleware';
 import { env } from '../config/env.config';
 import { hasSameOrigin } from '../utils/request-origin.util';
 import { HttpError } from '../utils/http-error.util';
+import { User } from '../models';
 
 const router = Router();
 const securityController = new SecurityController();
 
-const requireRecoveryUpdateOrigin = (req: Request, _res: Response, next: NextFunction): void => {
+const requireRecoveryUpdateOrigin = async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
   if (req.session.user?.role !== UserRole.ADMIN || req.body.recoveryEmail === undefined) {
+    next();
+    return;
+  }
+  const currentUser = await User.findOne({
+    where: { id: req.params.id, companyId: req.session.user.companyId },
+    attributes: ['id', 'recoveryEmail'],
+    paranoid: false,
+  });
+  const submittedRecoveryEmail = String(req.body.recoveryEmail ?? '').trim().toLowerCase() || null;
+  const currentRecoveryEmail = currentUser?.recoveryEmail?.trim().toLowerCase() || null;
+  if (!currentUser || submittedRecoveryEmail === currentRecoveryEmail) {
     next();
     return;
   }

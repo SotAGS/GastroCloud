@@ -49,6 +49,6 @@ export class UserRepository {
   }
 
   async updateSecurityProfile(userId: string, roleId: string, isActive: boolean, companyId: string): Promise<void> {
-    await User.update({ roleId, isActive }, { where: { id: userId, companyId } });
+    await User.update({ roleId, isActive }, { where: { id: userId, companyId }, paranoid: false });
   }
 }

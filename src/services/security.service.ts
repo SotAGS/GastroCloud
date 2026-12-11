@@ -214,8 +214,6 @@ export class SecurityService {
     if (!user) {
       throw new HttpError(404, 'Usuario no encontrado.');
     }
-    if (user.getDataValue('deletedAt')) throw new HttpError(409, 'Recupera primero al usuario para poder editarlo.');
-
     await this.ensureUniqueUserFields(payload.username, payload.email, user.id);
     const recoveryEmail = payload.recoveryEmail === undefined
       ? user.recoveryEmail
@@ -259,7 +257,7 @@ export class SecurityService {
       updateValues.resetRequestedAt = null;
     }
 
-    await User.update(updateValues, { where: { id: user.id, companyId } });
+    await User.update(updateValues, { where: { id: user.id, companyId }, paranoid: false });
   }
 
   async deleteUser(userId: string, companyId: string, actorRole: string = UserRole.ADMIN): Promise<void> {
@@ -324,8 +322,6 @@ export class SecurityService {
     if (!user) {
       throw new HttpError(404, 'Usuario no encontrado.');
     }
-    if (user.getDataValue('deletedAt')) throw new HttpError(409, 'Recupera primero al usuario para poder editarlo.');
-
     const role = await Role.findByPk(payload.roleId);
     if (!role || !this.canAssignRoleToCompany(role, companyId, actorRole, user.roleId)) {
       throw new HttpError(400, 'Rol invalido.');
@@ -528,10 +524,11 @@ export class SecurityService {
       return;
     }
 
-    const adminWillRemainAdmin = nextRoleName === 'ADMIN';
-    const adminWillRemainActive = nextIsActive;
+    const targetCountsAsActiveAdmin = activeAdmins.some((admin) => admin.id === userId);
+    const otherActiveAdmins = activeAdmins.length - (targetCountsAsActiveAdmin ? 1 : 0);
+    const targetWillRemainActiveAdmin = nextRoleName === 'ADMIN' && nextIsActive;
 
-    if (activeAdmins.length <= 1 && (!adminWillRemainAdmin || !adminWillRemainActive)) {
+    if (otherActiveAdmins === 0 && !targetWillRemainActiveAdmin) {
       throw new HttpError(400, 'Debe existir al menos un ADMIN activo en la empresa.');
     }
   }
