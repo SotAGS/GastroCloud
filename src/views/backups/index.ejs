@@ -1,0 +1,65 @@
+<%
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[character]));
+const backupKindLabel = (kind) => ({ MANUAL: 'Creado manualmente', PRE_DELETE: 'Resguardo antes del borrado', PRE_RESTORE: 'Resguardo antes de recuperar' }[kind] || 'Backup');
+const countLabels = {
+  categories: 'categorías', suppliers: 'proveedores', products: 'productos', stocks: 'stocks',
+  inventoryMovements: 'movimientos', purchases: 'compras', purchaseDetails: 'ítems de compra',
+  sales: 'ventas', saleDetails: 'ítems vendidos', productRecipeItems: 'recetas', saleStockConsumptions: 'consumos de recetas',
+};
+const backupSummary = (counts) => Object.entries(counts || {})
+  .filter(([, count]) => Number(count) > 0)
+  .map(([key, count]) => `${Number(count)} ${countLabels[key] || key}`)
+  .join(' · ') || 'Sin datos operativos';
+%>
+<%- include('../layouts/app-shell', {
+  title: 'Backups',
+  body: `
+    <section class="panel-card mb-3">
+      <h2 class="section-title mb-2">Backups de la empresa</h2>
+      <p class="text-light-emphasis mb-0">Los backups y las acciones de esta página solo incluyen los datos de la empresa de tu cuenta. No afectan a otras empresas. Se conservan las cuentas, los roles, las sucursales y la auditoría.</p>
+    </section>
+
+    ${error ? `<div class="alert alert-danger" role="alert">${escapeHtml(error)}</div>` : ''}
+    ${notice ? `<div class="alert alert-success" role="status">${escapeHtml(notice)}</div>` : ''}
+
+    <section class="backup-actions-grid mb-3">
+      <article class="panel-card">
+        <h3 class="section-title h5">Crear backup</h3>
+        <p class="text-light-emphasis">Guarda una copia de productos, categorías, proveedores, compras, ventas, stock, recetas y movimientos.</p>
+        <form method="post" action="/backups">
+          <button class="btn btn-light" type="submit">Crear backup ahora</button>
+        </form>
+      </article>
+      <article class="panel-card backup-danger-card">
+        <h3 class="section-title h5">Borrar datos operativos</h3>
+        <p class="text-light-emphasis">Antes de borrar, el sistema guarda automáticamente un backup. Se vacían los datos operativos de esta empresa; se conservan las cuentas, roles, sucursales y auditoría.</p>
+        <form method="post" action="/backups/borrar-datos" onsubmit="return confirm('Se guardará un backup automático y luego se borrarán los productos, proveedores, compras, ventas, stock, recetas y movimientos de esta empresa. ¿Continuar?')">
+          <button class="btn btn-outline-danger" type="submit">Borrar datos de esta empresa</button>
+        </form>
+      </article>
+    </section>
+
+    <section class="panel-card">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div><h3 class="section-title h5 mb-1">Lista de backups</h3><p class="text-light-emphasis mb-0">Un backup previo queda guardado automáticamente antes de borrar o reemplazar datos.</p></div>
+      </div>
+      ${(backups || []).length ? `
+        <div class="table-responsive">
+          <table class="table table-dark table-hover align-middle">
+            <thead><tr><th>Fecha</th><th>Tipo</th><th>Datos guardados</th><th>Creado por</th><th>Acción</th></tr></thead>
+            <tbody>${backups.map((backup) => `
+              <tr>
+                <td>${escapeHtml(new Date(backup.createdAt).toLocaleString('es-AR'))}</td>
+                <td>${escapeHtml(backupKindLabel(backup.kind))}</td>
+                <td>${escapeHtml(backupSummary(backup.counts))}</td>
+                <td>${escapeHtml(backup.createdByName)}</td>
+                <td><form method="post" action="/backups/${escapeHtml(backup.id)}/recuperar" onsubmit="return confirm('La recuperación reemplazará los datos operativos actuales de esta empresa por los del backup seleccionado. Si hay datos actuales, antes se guardará un resguardo automático. ¿Continuar?')"><button class="btn btn-sm btn-outline-light" type="submit">Recuperar</button></form></td>
+              </tr>`).join('')}</tbody>
+          </table>
+        </div>
+      ` : '<p class="text-light-emphasis mb-0">Todavía no hay backups. Crea uno con el botón de arriba.</p>'}
+    </section>
+  `
+}) %>

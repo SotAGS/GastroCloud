@@ -11,6 +11,7 @@ import reportRoutes from './report.routes';
 import supportRoutes from './support.routes';
 import companyRoutes from './company.routes';
 import planRoutes from './plan.routes';
+import companyBackupRoutes from './company-backup.routes';
 
 const router = Router();
 
@@ -30,5 +31,6 @@ router.use('/reportes', reportRoutes);
 router.use('/soporte', supportRoutes);
 router.use('/empresa', companyRoutes);
 router.use('/planes', planRoutes);
+router.use('/backups', companyBackupRoutes);
 
 export default router;

@@ -182,6 +182,10 @@ Una compra pendiente puede cancelarse o empezar a recibirse. Cada recepción reg
 
 Antes de desplegar la gestión de recetas sobre una base existente, aplica `scripts\migrations\009_product_recipes.sql` a PostgreSQL. La migración crea las recetas y registra el consumo real de materia prima por venta, para que al anularla se repongan las cantidades correctas.
 
+### Backups de empresa
+
+Antes de habilitar la sección Backups en una base existente, aplica `scripts\migrations\010_company_backups.sql` a PostgreSQL. Los backups almacenan únicamente los datos operativos de su empresa; el borrado conserva empresas, sucursales, usuarios, roles y auditoría. La opción de borrar genera antes un backup automático.
+
 ## Ejecutar la Aplicación
 
 ### Modo desarrollo (con auto-reload)

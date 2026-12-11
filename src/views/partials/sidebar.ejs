@@ -33,5 +33,8 @@
       <a href="/planes">Mi plan</a>
       <a href="/empresa">Mi empresa</a>
     <% } %>
+    <% if (!supportMode && ['ADMIN', 'GERENTE'].includes(user?.role)) { %>
+      <a href="/backups">Backups</a>
+    <% } %>
   </nav>
 </aside>

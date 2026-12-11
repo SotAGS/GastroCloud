@@ -18,3 +18,4 @@ export { SupportAccount } from './support-account.model';
 export { SupportActivity } from './support-activity.model';
 export { PaymentAttempt } from './payment-attempt.model';
 export { AuditEvent } from './audit-event.model';
+export { CompanyBackup } from './company-backup.model';
