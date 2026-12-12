@@ -3,6 +3,7 @@ import { PurchaseService } from '../services/purchase.service';
 import { CatalogService } from '../services/catalog.service';
 import { HttpError } from '../utils/http-error.util';
 import { AuthUser } from '../interfaces/auth-user.interface';
+import { parseDateRange } from '../utils/date-range.util';
 
 export class PurchaseController {
   private readonly purchaseService = new PurchaseService();
@@ -10,8 +11,9 @@ export class PurchaseController {
 
   async list(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const purchases = await this.purchaseService.listPurchases(req.session.user!);
-      res.render('compras/index', { purchases, user: req.session.user });
+      const dateRange = parseDateRange(req.query.from, req.query.to);
+      const purchases = await this.purchaseService.listPurchases(req.session.user!, dateRange);
+      res.render('compras/index', { purchases, user: req.session.user, dateRange });
     } catch (error) {
       next(error);
     }

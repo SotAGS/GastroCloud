@@ -11,6 +11,7 @@ import { StockService } from './stock.service';
 import { AuthUser } from '../interfaces/auth-user.interface';
 import { getTenantScope } from '../utils/tenant-scope.util';
 import { getPurchaseState } from '../states/purchase/purchase-state.factory';
+import { DateRangeFilter } from '../utils/date-range.util';
 
 export class PurchaseService {
   private readonly supplierRepository = new SupplierRepository();
@@ -18,8 +19,8 @@ export class PurchaseService {
   private readonly purchaseRepository = new PurchaseRepository();
   private readonly stockService = new StockService();
 
-  async listPurchases(user: AuthUser) {
-    return this.purchaseRepository.listAll(getTenantScope(user));
+  async listPurchases(user: AuthUser, dateRange?: DateRangeFilter) {
+    return this.purchaseRepository.listAll(getTenantScope(user), dateRange);
   }
 
   async getById(id: string, user: AuthUser) {

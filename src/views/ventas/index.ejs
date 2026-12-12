@@ -6,6 +6,13 @@
         <h2 class="section-title">Ventas</h2>
         <a href="/ventas/nueva" class="btn btn-light">Nueva venta</a>
       </div>
+      ${dateRange?.error ? `<div class="alert alert-danger" role="alert">${escapeHtml(dateRange.error)}</div>` : ''}
+      <form method="get" action="/ventas" class="date-range-filter mb-3">
+        <label>Desde <input class="form-control" type="date" name="from" value="${escapeHtml(dateRange?.from)}" /></label>
+        <label>Hasta <input class="form-control" type="date" name="to" value="${escapeHtml(dateRange?.to)}" /></label>
+        <button class="btn btn-light" type="submit">Filtrar fechas</button>
+        <a class="btn btn-outline-light" href="/ventas">Limpiar</a>
+      </form>
       <div class="table-responsive">
         <table class="table table-dark table-hover align-middle">
           <thead>
@@ -32,7 +39,7 @@
                   </tr>
                 `,
               )
-              .join('')}
+              .join('') || '<tr><td colspan="6">No hay ventas dentro del rango seleccionado.</td></tr>'}
           </tbody>
         </table>
       </div>

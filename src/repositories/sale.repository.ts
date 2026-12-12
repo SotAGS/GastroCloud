@@ -2,6 +2,7 @@ import { FindOptions, Includeable, Transaction } from 'sequelize';
 import { Product, Sale, SaleDetail } from '../models';
 import { SaleStatus } from '../enums/sale-status.enum';
 import { TenantScope } from '../utils/tenant-scope.util';
+import { DateRangeFilter, timestampDateWhere } from '../utils/date-range.util';
 
 const saleIncludes = (companyId: string): Includeable[] => [
   {
@@ -12,11 +13,12 @@ const saleIncludes = (companyId: string): Includeable[] => [
 ];
 
 export class SaleRepository {
-  async listAll(scope: TenantScope): Promise<Sale[]> {
+  async listAll(scope: TenantScope, dateRange?: DateRangeFilter): Promise<Sale[]> {
     return Sale.findAll({
       where: {
         companyId: scope.companyId,
         ...(scope.localId ? { localId: scope.localId } : {}),
+        ...(dateRange ? timestampDateWhere(dateRange, 'soldAt') : {}),
       },
       include: saleIncludes(scope.companyId),
       order: [['soldAt', 'DESC']],

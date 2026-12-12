@@ -199,6 +199,24 @@ body {
   gap: 14px;
 }
 
+.date-range-filter {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.date-range-filter label {
+  display: grid;
+  gap: 4px;
+  color: var(--text-muted, #b7c6d9);
+  font-size: 0.9rem;
+}
+
+.date-range-filter input[type="date"] {
+  min-width: 160px;
+}
+
 .backup-danger-card {
   border-color: rgba(244, 91, 105, 0.35);
 }

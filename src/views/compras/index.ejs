@@ -20,6 +20,13 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character
         <h2 class="section-title">Compras</h2>
         ${user?.role === 'ADMIN' ? '<a href="/compras/nueva" class="btn btn-light">Nueva compra</a>' : ''}
       </div>
+      ${dateRange?.error ? `<div class="alert alert-danger" role="alert">${escapeHtml(dateRange.error)}</div>` : ''}
+      <form method="get" action="/compras" class="date-range-filter mb-3">
+        <label>Desde <input class="form-control" type="date" name="from" value="${escapeHtml(dateRange?.from)}" /></label>
+        <label>Hasta <input class="form-control" type="date" name="to" value="${escapeHtml(dateRange?.to)}" /></label>
+        <button class="btn btn-light" type="submit">Filtrar fechas</button>
+        <a class="btn btn-outline-light" href="/compras">Limpiar</a>
+      </form>
       <div class="table-responsive">
         <table class="table table-dark table-hover align-middle">
           <thead>
@@ -46,7 +53,7 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character
                 </tr>
               `,
               )
-              .join('')}
+              .join('') || '<tr><td colspan="6">No hay compras dentro del rango seleccionado.</td></tr>'}
           </tbody>
         </table>
       </div>

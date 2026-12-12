@@ -14,6 +14,7 @@ import { ensureSufficientSaleStock } from '../utils/sale-quantity.util';
 import { generateSaleNumber } from '../utils/string.util';
 import { getTenantScope } from '../utils/tenant-scope.util';
 import { priceSaleDetails } from '../utils/sale-price.util';
+import { DateRangeFilter } from '../utils/date-range.util';
 
 export class SaleService {
   private readonly productRepository = new ProductRepository();
@@ -21,8 +22,8 @@ export class SaleService {
   private readonly stockRepository = new StockRepository();
   private readonly inventoryMovementRepository = new InventoryMovementRepository();
 
-  async listSales(user: AuthUser) {
-    return this.saleRepository.listAll(getTenantScope(user));
+  async listSales(user: AuthUser, dateRange?: DateRangeFilter) {
+    return this.saleRepository.listAll(getTenantScope(user), dateRange);
   }
 
   async listAvailableProducts(user: AuthUser) {

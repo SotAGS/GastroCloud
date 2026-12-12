@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import { CompanyBackupService } from '../services/company-backup.service';
 import { HttpError } from '../utils/http-error.util';
+import { parseDateRange } from '../utils/date-range.util';
 
 export class CompanyBackupController {
   private readonly backupService = new CompanyBackupService();
@@ -40,7 +41,8 @@ export class CompanyBackupController {
 
   private async renderPage(req: Request, res: Response, statusCode = 200, error: string | null = null): Promise<void> {
     const user = req.session.user!;
-    const backups = await this.backupService.listBackups(user);
+    const dateRange = parseDateRange(req.query.from, req.query.to);
+    const backups = await this.backupService.listBackups(user, dateRange);
     const messages: Record<string, string> = {
       creado: 'Backup creado y guardado en la lista.',
       borrado: 'Se creó un backup automático y se borraron los datos operativos de esta empresa.',
@@ -53,6 +55,7 @@ export class CompanyBackupController {
       backups,
       error,
       notice: messages[state] ?? null,
+      dateRange,
     });
   }
 }

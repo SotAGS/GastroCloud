@@ -12,6 +12,14 @@ const canSetStockMinimum = user?.role === 'ADMIN' || user?.permissions?.includes
         <div><h2 class="section-title mb-1">Stock por sucursal</h2><p class="text-light-emphasis mb-0">Cada sucursal tiene su propio stock. El aviso aparece al llegar al mínimo o bajar; con mínimo 0, avisa cuando se agota.</p></div>
         <div class="d-flex gap-2"><a class="btn btn-light" href="/catalogo/productos#nuevo-producto">Crear producto</a><a class="btn btn-outline-light" href="/catalogo/proveedores">Proveedores</a></div>
       </div>
+      ${dateRange?.error ? `<div class="alert alert-danger" role="alert">${escapeHtml(dateRange.error)}</div>` : ''}
+      <p class="text-light-emphasis">Al filtrar, se muestran productos cuyo último movimiento ocurrió dentro del rango.</p>
+      <form method="get" action="/stock" class="date-range-filter mb-3">
+        <label>Desde <input class="form-control" type="date" name="from" value="${escapeHtml(dateRange?.from)}" /></label>
+        <label>Hasta <input class="form-control" type="date" name="to" value="${escapeHtml(dateRange?.to)}" /></label>
+        <button class="btn btn-light" type="submit">Filtrar fechas</button>
+        <a class="btn btn-outline-light" href="/stock">Limpiar</a>
+      </form>
       <div class="table-responsive">
         <table class="table table-dark table-hover align-middle">
           <thead>

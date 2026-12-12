@@ -18,6 +18,7 @@ import {
 } from '../models';
 import { HttpError } from '../utils/http-error.util';
 import { getTenantScope } from '../utils/tenant-scope.util';
+import { DateRangeFilter, timestampDateWhere } from '../utils/date-range.util';
 
 const SNAPSHOT_VERSION = 1;
 
@@ -52,10 +53,10 @@ const countsFor = (tables: BackupTables): Record<string, number> =>
   Object.fromEntries(Object.entries(tables).map(([name, rows]) => [name, rows.length]));
 
 export class CompanyBackupService {
-  async listBackups(user: AuthUser) {
+  async listBackups(user: AuthUser, dateRange?: DateRangeFilter) {
     const { companyId } = getTenantScope(user);
     return CompanyBackup.findAll({
-      where: { companyId },
+      where: { companyId, ...(dateRange ? timestampDateWhere(dateRange, 'createdAt') : {}) },
       attributes: ['id', 'kind', 'createdByName', 'counts', 'createdAt'],
       order: [['createdAt', 'DESC']],
     });

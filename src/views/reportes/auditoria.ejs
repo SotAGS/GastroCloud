@@ -7,10 +7,17 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character
     <section class="panel-card">
       <h2 class="section-title">Ingresos y egresos de la empresa</h2>
       <p class="text-light-emphasis">Registro de inicios y cierres de sesión de las cuentas de esta empresa.</p>
+      ${dateRange?.error ? `<div class="alert alert-danger" role="alert">${escapeHtml(dateRange.error)}</div>` : ''}
+      <form method="get" action="/reportes/auditoria" class="date-range-filter mb-3">
+        <label>Desde <input class="form-control" type="date" name="from" value="${escapeHtml(dateRange?.from)}" /></label>
+        <label>Hasta <input class="form-control" type="date" name="to" value="${escapeHtml(dateRange?.to)}" /></label>
+        <button class="btn btn-light" type="submit">Filtrar fechas</button>
+        <a class="btn btn-outline-light" href="/reportes/auditoria">Limpiar</a>
+      </form>
       <div class="table-responsive"><table class="table table-dark table-hover"><thead><tr><th>Fecha</th><th>Usuario</th><th>Evento</th><th>Sucursal</th></tr></thead>
         <tbody>${events.map((event) => `<tr><td>${escapeHtml(new Date(event.createdAt).toLocaleString('es-AR'))}</td><td>${escapeHtml(event.userName)}</td><td>${event.eventType === 'INGRESO' ? 'Ingreso' : 'Egreso'}</td><td>${escapeHtml(event.localId || '—')}</td></tr>`).join('') || '<tr><td colspan="4">Todavía no hay accesos registrados.</td></tr>'}</tbody>
       </table></div>
-      <div>${page > 1 ? `<a href="/reportes/auditoria?page=${page - 1}">Anterior</a>` : ''} <span>Página ${page}</span> ${hasNext ? `<a href="/reportes/auditoria?page=${page + 1}">Siguiente</a>` : ''}</div>
+      <div>${page > 1 ? `<a href="/reportes/auditoria?page=${page - 1}&from=${encodeURIComponent(dateRange.from)}&to=${encodeURIComponent(dateRange.to)}">Anterior</a>` : ''} <span>Página ${page}</span> ${hasNext ? `<a href="/reportes/auditoria?page=${page + 1}&from=${encodeURIComponent(dateRange.from)}&to=${encodeURIComponent(dateRange.to)}">Siguiente</a>` : ''}</div>
     </section>
   `
 }) %>

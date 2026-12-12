@@ -6,6 +6,7 @@ import { AuthUser } from '../interfaces/auth-user.interface';
 import { Product, Stock } from '../models';
 import { HttpError } from '../utils/http-error.util';
 import { getTenantScope, TenantScope } from '../utils/tenant-scope.util';
+import { DateRangeFilter } from '../utils/date-range.util';
 
 export class StockService {
   private readonly stockRepository = new StockRepository();
@@ -50,8 +51,8 @@ export class StockService {
     }
   }
 
-  async listCurrentStock(scope: TenantScope) {
-    return this.stockRepository.listAll(scope);
+  async listCurrentStock(scope: TenantScope, dateRange?: DateRangeFilter) {
+    return this.stockRepository.listAll(scope, dateRange);
   }
 
   async updateMinimumQuantity(stockId: string, minimumQuantity: number, user: AuthUser): Promise<void> {

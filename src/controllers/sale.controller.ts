@@ -1,13 +1,15 @@
 import { NextFunction, Request, Response } from 'express';
 import { SaleService } from '../services/sale.service';
+import { parseDateRange } from '../utils/date-range.util';
 
 export class SaleController {
   private readonly saleService = new SaleService();
 
   async list(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const sales = await this.saleService.listSales(req.session.user!);
-      res.render('ventas/index', { sales, user: req.session.user });
+      const dateRange = parseDateRange(req.query.from, req.query.to);
+      const sales = await this.saleService.listSales(req.session.user!, dateRange);
+      res.render('ventas/index', { sales, user: req.session.user, dateRange });
     } catch (error) {
       next(error);
     }

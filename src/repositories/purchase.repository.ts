@@ -3,6 +3,7 @@ import { Purchase, PurchaseDetail, Product, Supplier, User } from '../models';
 import { CreatePurchaseDto } from '../interfaces/dto.interface';
 import { PurchaseStatus } from '../enums/purchase-status.enum';
 import { TenantScope } from '../utils/tenant-scope.util';
+import { DateRangeFilter, dateOnlyDateWhere } from '../utils/date-range.util';
 
 const purchaseIncludes = (companyId: string): Includeable[] => [
   { model: Supplier, where: { companyId }, required: false },
@@ -15,15 +16,16 @@ const purchaseIncludes = (companyId: string): Includeable[] => [
 ];
 
 export class PurchaseRepository {
-  async listAll(scope: TenantScope): Promise<Purchase[]> {
+  async listAll(scope: TenantScope, dateRange?: DateRangeFilter): Promise<Purchase[]> {
     const where = {
       companyId: scope.companyId,
       ...(scope.localId ? { localId: scope.localId } : {}),
+      ...(dateRange ? dateOnlyDateWhere(dateRange, 'purchaseDate') : {}),
     };
     return Purchase.findAll({
       where,
       include: purchaseIncludes(scope.companyId),
-      order: [['createdAt', 'DESC']],
+      order: [['purchaseDate', 'DESC'], ['createdAt', 'DESC']],
     });
   }
 
