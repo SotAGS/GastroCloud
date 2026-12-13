@@ -1,3 +1,8 @@
+<%
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[character]));
+%>
 <%- include('../layouts/app-shell', {
   title: 'Ventas',
   body: `
@@ -30,12 +35,12 @@
               .map(
                 (sale) => `
                   <tr>
-                    <td>${sale.saleNumber}</td>
-                    <td>${new Date(sale.soldAt).toLocaleString('es-AR')}</td>
-                    <td><span class="status-pill">${sale.status}</span></td>
+                    <td>${escapeHtml(sale.saleNumber)}</td>
+                    <td>${escapeHtml(new Date(sale.soldAt).toLocaleString('es-AR'))}</td>
+                    <td><span class="status-pill">${escapeHtml(sale.status)}</span></td>
                     <td>${sale.details?.length || 0}</td>
                     <td>$ ${Number(sale.total).toFixed(2)}</td>
-                    <td><a href="/ventas/${sale.id}" class="btn btn-sm btn-outline-light">Ver</a></td>
+                    <td><a href="/ventas/${escapeHtml(sale.id)}" class="btn btn-sm btn-outline-light">Ver</a></td>
                   </tr>
                 `,
               )

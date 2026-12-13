@@ -56,6 +56,7 @@ export class AuthService {
       permissions,
       companyWideAccess: user.role.companyWideAccess,
       companyId,
+      companyName: user.company.name,
       localId,
       subscriptionPlan: plan,
     };

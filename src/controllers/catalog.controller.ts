@@ -139,7 +139,6 @@ export class CatalogController {
       await this.catalogService.createCategory(req.session.user!, {
         localId: String(req.body.localId ?? ''),
         name: String(req.body.name ?? ''),
-        description: String(req.body.description ?? ''),
       });
       res.redirect('/catalogo/categorias');
     } catch (error) {
@@ -152,7 +151,6 @@ export class CatalogController {
       await this.catalogService.updateCategory(req.session.user!, String(req.params.id), {
         localId: String(req.body.localId ?? ''),
         name: String(req.body.name ?? ''),
-        description: String(req.body.description ?? ''),
       });
       res.redirect('/catalogo/categorias');
     } catch (error) {

@@ -48,6 +48,7 @@ export async function supportContext(req: Request, res: Response, next: NextFunc
       user.roleId = role.id;
       user.role = role.name;
       user.fullName = currentUser.fullName;
+      user.companyName = company.name;
       user.localId = currentUser.localId;
       user.companyWideAccess = role.companyWideAccess;
       user.permissions = (role.permissions ?? []).map((permission) => `${permission.module}:${permission.action}`);
@@ -106,6 +107,7 @@ export async function supportContext(req: Request, res: Response, next: NextFunc
       }
       res.locals.supportCompanyName = company.name;
       user.companyId = company.id;
+      user.companyName = company.name;
       user.localId = null;
       user.subscriptionPlan = getEffectiveSubscriptionPlan(
         company.subscriptionPlan,
@@ -141,6 +143,7 @@ export async function supportContext(req: Request, res: Response, next: NextFunc
       }
     } else {
       user.companyId = support.homeCompanyId;
+      user.companyName = home.name;
       user.localId = support.homeLocalId;
       if (!req.path.startsWith('/soporte') && req.path !== '/auth/logout') {
         res.redirect('/soporte');

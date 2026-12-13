@@ -14,10 +14,12 @@ const { HttpError } = require('../dist/utils/http-error.util.js');
 const ejs = require('ejs');
 const path = require('node:path');
 
-test('Freemium permite ventas y bloquea compras, empleados y chat', () => {
+test('Freemium permite ventas y compras, y bloquea empleados y chat', () => {
   const caps = getPlanCapabilities('FREEMIUM');
   assert.equal(caps.includes('ventas:view'), true);
-  assert.equal(caps.includes('compras:view'), false);
+  assert.equal(caps.includes('compras:view'), true);
+  assert.equal(caps.includes('compras:create'), true);
+  assert.equal(caps.includes('compras:update-status'), true);
   assert.equal(caps.includes('empleados:create'), false);
   assert.equal(caps.includes('ai:chat'), false);
   assert.equal(canAccessFeature('FREEMIUM', 'ai:chat'), false);

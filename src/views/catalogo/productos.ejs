@@ -2,6 +2,7 @@
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[character]));
+const productLabel = (product) => product.sku ? `${product.sku} - ${product.name}` : product.name;
 const localOptions = (selectedId) => (locals || []).map((local) =>
   `<option value="${escapeHtml(local.id)}" ${local.id === selectedId ? 'selected' : ''}>${escapeHtml(local.name)}</option>`
 ).join('');
@@ -50,7 +51,7 @@ const unitOptions = (selected = 'unidad') => `
       }
       <div class="table-responsive">
         <table class="table table-dark table-hover align-middle">
-          <thead><tr><th>Producto</th><th>Categoría</th><th>Precio</th><th>Stock de mi sucursal</th><th>Estado</th><th>Acciones</th></tr></thead>
+          <thead><tr><th>Código - Producto</th><th>Categoría</th><th>Precio</th><th>Stock de mi sucursal</th><th>Estado</th><th>Acciones</th></tr></thead>
           <tbody>
             ${(products || []).map((product) => {
               const stock = (product.stocks || []).find((item) => item.localId === user.localId);
@@ -58,7 +59,7 @@ const unitOptions = (selected = 'unidad') => `
               const productCategories = categoryOptions(product.categoryId, false);
               return `
                 <tr>
-                  <td>${escapeHtml(product.name)}<small class="d-block text-light-emphasis">${escapeHtml(product.sku || '')}</small></td>
+                  <td>${escapeHtml(productLabel(product))}</td>
                   <td>${escapeHtml(product.category?.name || '—')}</td>
                   <td>$ ${Number(product.salePrice).toFixed(2)}</td>
                   <td>${formatQuantity(stock?.currentQuantity || 0)} ${escapeHtml(product.unit)}</td>

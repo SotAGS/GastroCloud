@@ -27,9 +27,6 @@ export class Category extends Model {
   @Column({ type: DataType.STRING(80), allowNull: false })
   declare nameNormalized: string;
 
-  @Column({ type: DataType.STRING(200), allowNull: true })
-  declare description: string | null;
-
   @Column({ type: DataType.BOOLEAN, allowNull: false, defaultValue: true })
   declare isActive: boolean;
 

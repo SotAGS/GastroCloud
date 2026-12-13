@@ -2,6 +2,7 @@
   <div class="brand-block">
     <img class="brand-mark" src="/gastrocloud-logo.png" alt="GastroCloud" />
     <div>
+      <p class="brand-company"><%= supportMode && supportCompanyName ? supportCompanyName : (user?.companyName || 'GastroCloud') %></p>
       <p class="brand-subtitle"><%= user?.subscriptionPlan || 'PREMIUM' %></p>
     </div>
   </div>
@@ -9,7 +10,7 @@
     <% if (canNavigate('dashboard:view')) { %><a href="/dashboard">Dashboard</a><% } %>
     <% if (canNavigate('ventas:view')) { %><a href="/ventas">Ventas</a><% } %>
     <% if (canNavigate('stock:view')) { %><a href="/stock">Stock</a><% } %>
-    <% if ((supportMode || user?.subscriptionPlan === 'PREMIUM') && canNavigate('compras:view')) { %>
+    <% if (canNavigate('compras:view')) { %>
       <a href="/compras">Compras</a>
     <% } %>
     <% if (supportMode || user?.subscriptionPlan === 'PREMIUM') { %>

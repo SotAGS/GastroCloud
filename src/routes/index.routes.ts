@@ -12,12 +12,12 @@ import supportRoutes from './support.routes';
 import companyRoutes from './company.routes';
 import planRoutes from './plan.routes';
 import companyBackupRoutes from './company-backup.routes';
+import { AuthController } from '../controllers/auth.controller';
 
 const router = Router();
+const authController = new AuthController();
 
-router.get('/', (_req, res) => {
-  res.redirect('/dashboard');
-});
+router.get('/', (req, res, next) => authController.logout(req, res, next));
 
 router.use('/auth', authRoutes);
 router.use('/dashboard', dashboardRoutes);

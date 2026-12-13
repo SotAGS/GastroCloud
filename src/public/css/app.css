@@ -199,6 +199,15 @@ body {
   gap: 14px;
 }
 
+.brand-company {
+  margin: 0 0 2px;
+  color: #f2f7ff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
 .date-range-filter {
   display: flex;
   align-items: end;

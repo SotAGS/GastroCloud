@@ -17,7 +17,7 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character
         <p>Registra ventas y mantiene actualizado el stock de tu sucursal.</p>
         <a href="/ventas" class="btn btn-sm btn-outline-light">Ir a ventas</a>
       </article>` : ''}
-      ${(supportMode || user?.subscriptionPlan === 'PREMIUM') && canNavigate('compras:view') ? `<article class="stat-card">
+      ${canNavigate('compras:view') ? `<article class="stat-card">
         <h3>Compras</h3>
         <p>Visualiza ordenes y su estado en tiempo real.</p>
         <a href="/compras" class="btn btn-sm btn-outline-light">Ir a compras</a>

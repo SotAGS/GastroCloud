@@ -7,6 +7,7 @@ export interface AuthUser {
   permissions: string[];
   companyWideAccess?: boolean;
   companyId?: string | null;
+  companyName?: string | null;
   localId?: string | null;
   subscriptionPlan?: string | null;
 }

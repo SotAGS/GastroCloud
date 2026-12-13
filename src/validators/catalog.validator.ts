@@ -8,7 +8,6 @@ export const activeStateValidator = [
 export const categoryValidator = [
   body('localId').isUUID().withMessage('Sucursal invalida.'),
   body('name').trim().notEmpty().isLength({ max: 80 }).withMessage('El nombre es obligatorio (máximo 80 caracteres).'),
-  body('description').optional({ values: 'falsy' }).trim().isLength({ max: 200 }),
 ];
 
 export const productValidator = [

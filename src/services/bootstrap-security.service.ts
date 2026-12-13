@@ -43,6 +43,11 @@ export class BootstrapSecurityService {
       'seguridad:manage-users',
       'seguridad:manage-roles',
       'seguridad:manage-permissions',
+      'catalog:read',
+      'catalog:manage-products',
+      'catalog:manage-categories',
+      'catalog:manage-suppliers',
+      'reportes:view',
     ],
     GERENTE: [
       'dashboard:view',

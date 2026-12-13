@@ -27,7 +27,6 @@ interface ProductRecipeInput {
 interface CategoryInput {
   localId: string;
   name: string;
-  description?: string;
 }
 
 interface SupplierInput {
@@ -120,7 +119,6 @@ export class CatalogService {
       localId: local.id,
       name,
       nameNormalized,
-      description: payload.description?.trim() || null,
       isActive: true,
     });
   }
@@ -146,7 +144,6 @@ export class CatalogService {
     category.localId = local.id;
     category.name = name;
     category.nameNormalized = nameNormalized;
-    category.description = payload.description?.trim() || null;
     await category.save();
     return category;
   }
