@@ -6,7 +6,7 @@ const supplierOptions = (suppliers || []).map((supplier) =>
   `<option value="${escapeHtml(supplier.id)}">${escapeHtml(supplier.businessName)}</option>`
 ).join('');
 const productOptions = (products || []).map((product) =>
-  `<option value="${escapeHtml(product.id)}">${escapeHtml(product.name)} (${escapeHtml(product.unit)})</option>`
+  `<option value="${escapeHtml(product.id)}">${product.productType === 'RAW_MATERIAL' ? 'Materia prima' : 'Producto'} — ${escapeHtml(product.sku ? `${product.sku} - ` : '')}${escapeHtml(product.name)} (${escapeHtml(product.unit)})</option>`
 ).join('');
 const today = new Date().toISOString().slice(0, 10);
 %>

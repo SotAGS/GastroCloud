@@ -1,5 +1,6 @@
 import { Op, Transaction } from 'sequelize';
 import { Product, ProductRecipeItem } from '../models';
+import { ProductType } from '../enums/product-type.enum';
 
 export class ProductRepository {
   async countActiveByIds(ids: string[], companyId: string, transaction?: Transaction): Promise<number> {
@@ -10,7 +11,7 @@ export class ProductRepository {
   }
 
   async listAvailableForSale(companyId: string, localId: string): Promise<Product[]> {
-    const products = await Product.findAll({
+    const inventoryProducts = await Product.findAll({
       where: { companyId, localId: { [Op.not]: null }, isActive: true },
       include: [
         {
@@ -21,8 +22,10 @@ export class ProductRepository {
       ],
       order: [['name', 'ASC']],
     });
-    if (!products.length) return products;
+    if (!inventoryProducts.length) return [];
 
+    const products = inventoryProducts.filter((product) => product.productType === ProductType.PRODUCT);
+    if (!products.length) return [];
     const productIds = products.map((product) => product.id);
     const recipes = await ProductRecipeItem.findAll({
       where: { companyId, productId: { [Op.in]: productIds } },
@@ -33,7 +36,7 @@ export class ProductRepository {
       items.push(item);
       recipesByProduct.set(item.productId, items);
     }
-    const stockByProduct = new Map(products.map((product) => [
+    const stockByProduct = new Map(inventoryProducts.map((product) => [
       product.id,
       Number(product.stocks?.find((stock) => stock.localId === localId)?.currentQuantity ?? 0),
     ]));
@@ -50,7 +53,7 @@ export class ProductRepository {
 
   async findActiveByIds(ids: string[], companyId: string, transaction: Transaction): Promise<Product[]> {
     return Product.findAll({
-      where: { id: { [Op.in]: ids }, companyId, localId: { [Op.not]: null }, isActive: true },
+      where: { id: { [Op.in]: ids }, companyId, localId: { [Op.not]: null }, isActive: true, productType: ProductType.PRODUCT },
       order: [['id', 'ASC']],
       transaction,
       lock: transaction.LOCK.UPDATE,

@@ -1,6 +1,7 @@
 import { Op, Transaction } from 'sequelize';
 import { sequelize } from '../config/database.config';
 import { InventoryMovementType, InventoryOriginType } from '../enums/inventory-movement.enum';
+import { ProductType } from '../enums/product-type.enum';
 import { AuthUser } from '../interfaces/auth-user.interface';
 import { Category, InventoryMovement, Local, Product, ProductRecipeItem, PurchaseDetail, SaleDetail, Stock, Supplier } from '../models';
 import { HttpError } from '../utils/http-error.util';
@@ -17,6 +18,8 @@ interface ProductInput {
   salePrice: number;
   initialQuantity: number;
   currentQuantity?: number;
+  productType: ProductType;
+  recipeItems?: ProductRecipeInput[];
 }
 
 interface ProductRecipeInput {
@@ -108,6 +111,15 @@ export class CatalogService {
     return { suppliers, products };
   }
 
+  async listRawMaterials(user: AuthUser) {
+    const scope = getTenantScope(user);
+    return Product.findAll({
+      where: { companyId: scope.companyId, localId: { [Op.not]: null }, isActive: true, productType: ProductType.RAW_MATERIAL },
+      include: [{ model: Local, attributes: ['id', 'name'] }],
+      order: [['name', 'ASC']],
+    });
+  }
+
   async createCategory(user: AuthUser, payload: CategoryInput) {
     const scope = getTenantScope(user);
     const local = await this.findLocal(payload.localId, scope.companyId, scope.localId);
@@ -192,11 +204,13 @@ export class CatalogService {
           sku: payload.sku?.trim() || null,
           description: payload.description?.trim() || null,
           unit: payload.unit.trim(),
+          productType: payload.productType,
           salePrice: payload.salePrice,
           isActive: true,
         },
         { transaction },
       );
+      await this.replaceProductRecipe(scope.companyId, product, payload, transaction);
       const stock = await Stock.create(
         { productId: product.id, localId: local.id, currentQuantity: 0, minimumQuantity: 0, maximumQuantity: null },
         { transaction },
@@ -265,8 +279,10 @@ export class CatalogService {
       product.sku = payload.sku?.trim() || null;
       product.description = payload.description?.trim() || null;
       product.unit = payload.unit.trim();
+      product.productType = payload.productType;
       product.salePrice = payload.salePrice;
       await product.save({ transaction });
+      await this.replaceProductRecipe(scope.companyId, product, payload, transaction);
 
       if (payload.currentQuantity !== undefined) {
         let stock = await Stock.findOne({
@@ -336,6 +352,7 @@ export class CatalogService {
       paranoid: false,
     });
     if (!product) throw new HttpError(404, 'Producto no encontrado.');
+    if (product.productType !== ProductType.PRODUCT) throw new HttpError(409, 'Las materias primas no tienen una receta de venta.');
 
     const recipeItems = await ProductRecipeItem.findAll({
       where: { companyId: scope.companyId, productId },
@@ -343,16 +360,10 @@ export class CatalogService {
       order: [['createdAt', 'ASC']],
     });
     const activeProducts = await Product.findAll({
-      where: { companyId: scope.companyId, localId: { [Op.not]: null }, isActive: true, id: { [Op.ne]: productId } },
+      where: { companyId: scope.companyId, localId: { [Op.not]: null }, isActive: true, productType: ProductType.RAW_MATERIAL, id: { [Op.ne]: productId } },
       order: [['name', 'ASC']],
     });
-    const nestedRecipes = await ProductRecipeItem.findAll({
-      where: { companyId: scope.companyId, productId: { [Op.in]: activeProducts.map((item) => item.id) } },
-      attributes: ['productId'],
-    });
-    const productsWithRecipe = new Set(nestedRecipes.map((item) => item.productId));
-    const availableIngredients = activeProducts.filter((item) => !productsWithRecipe.has(item.id));
-    return { product, recipeItems, availableIngredients };
+    return { product, recipeItems, availableIngredients: activeProducts };
   }
 
   async saveProductRecipeItem(user: AuthUser, productId: string, payload: ProductRecipeInput): Promise<void> {
@@ -368,6 +379,7 @@ export class CatalogService {
         lock: transaction.LOCK.UPDATE,
       });
       if (!product) throw new HttpError(404, 'Activa el producto antes de configurar su receta.');
+      if (product.productType !== ProductType.PRODUCT) throw new HttpError(409, 'Solo los productos para vender pueden tener una receta.');
       if (product.id === payload.ingredientProductId) throw new HttpError(400, 'Un producto no puede ser ingrediente de sí mismo.');
       if (await ProductRecipeItem.count({
         where: { companyId: scope.companyId, ingredientProductId: product.id },
@@ -380,13 +392,7 @@ export class CatalogService {
         where: { id: payload.ingredientProductId, companyId: scope.companyId, localId: { [Op.not]: null }, isActive: true },
         transaction,
       });
-      if (!ingredient) throw new HttpError(404, 'Elige una materia prima activa de esta empresa.');
-      if (await ProductRecipeItem.count({
-        where: { companyId: scope.companyId, productId: ingredient.id },
-        transaction,
-      })) {
-        throw new HttpError(409, 'Elige una materia prima sin receta propia.');
-      }
+      if (!ingredient || ingredient.productType !== ProductType.RAW_MATERIAL) throw new HttpError(404, 'Elige una materia prima activa de esta empresa.');
 
       const [recipeItem, created] = await ProductRecipeItem.findOrCreate({
         where: { companyId: scope.companyId, productId: product.id, ingredientProductId: ingredient.id },
@@ -562,6 +568,7 @@ export class CatalogService {
 
   private validateProductInput(payload: ProductInput) {
     if (!payload.name.trim() || !payload.unit.trim()) throw new HttpError(400, 'Nombre y unidad son obligatorios.');
+    if (!Object.values(ProductType).includes(payload.productType)) throw new HttpError(400, 'Selecciona si es producto o materia prima.');
     if (!Number.isFinite(payload.salePrice) || payload.salePrice < 0) throw new HttpError(400, 'El precio de venta no es válido.');
     if (!Number.isFinite(payload.initialQuantity) || payload.initialQuantity < 0) {
       throw new HttpError(400, 'El stock inicial no puede ser negativo.');
@@ -571,6 +578,46 @@ export class CatalogService {
       (!Number.isFinite(payload.currentQuantity) || payload.currentQuantity < 0)
     ) {
       throw new HttpError(400, 'El stock no puede ser negativo.');
+    }
+  }
+
+  private async replaceProductRecipe(companyId: string, product: Product, payload: ProductInput, transaction: Transaction): Promise<void> {
+    const existingIngredientUse = await ProductRecipeItem.count({
+      where: { companyId, ingredientProductId: product.id }, transaction,
+    });
+    if (payload.productType === ProductType.PRODUCT && existingIngredientUse) {
+      throw new HttpError(409, 'Este artículo ya se usa como materia prima. No puede cambiarse a producto de venta.');
+    }
+
+    if (payload.productType === ProductType.PRODUCT && payload.recipeItems === undefined) return;
+    const recipeItems = payload.productType === ProductType.PRODUCT ? (payload.recipeItems ?? []) : [];
+    const ingredientIds = recipeItems.map((item) => item.ingredientProductId);
+    if (new Set(ingredientIds).size !== ingredientIds.length) {
+      throw new HttpError(400, 'No repitas una misma materia prima en la receta.');
+    }
+    for (const item of recipeItems) {
+      if (!Number.isFinite(item.quantity) || item.quantity <= 0 || Number(item.quantity.toFixed(3)) !== item.quantity) {
+        throw new HttpError(400, 'Cada cantidad de la receta debe ser mayor que cero y tener hasta tres decimales.');
+      }
+    }
+    if (ingredientIds.length) {
+      const ingredients = await Product.findAll({
+        where: {
+          id: { [Op.in]: ingredientIds }, companyId, localId: { [Op.not]: null },
+          isActive: true, productType: ProductType.RAW_MATERIAL,
+        },
+        transaction,
+      });
+      if (ingredients.length !== ingredientIds.length || ingredientIds.includes(product.id)) {
+        throw new HttpError(400, 'Selecciona materias primas activas de esta empresa, sin repetir el producto que estás creando.');
+      }
+    }
+
+    await ProductRecipeItem.destroy({ where: { companyId, productId: product.id }, transaction });
+    if (recipeItems.length) {
+      await ProductRecipeItem.bulkCreate(recipeItems.map((item) => ({
+        companyId, productId: product.id, ingredientProductId: item.ingredientProductId, quantity: item.quantity,
+      })), { transaction });
     }
   }
 

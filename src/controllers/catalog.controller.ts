@@ -2,18 +2,30 @@ import { NextFunction, Request, Response } from 'express';
 import { CatalogService } from '../services/catalog.service';
 import { HttpError } from '../utils/http-error.util';
 import { validationResult } from 'express-validator';
+import { ProductType } from '../enums/product-type.enum';
+
+const getRecipeItems = (body: Request['body'], create = false) => {
+  if (body.productType !== ProductType.PRODUCT) return [];
+  if (body.noAdditionalIngredients === 'on') return create ? [] : undefined;
+  if (body.recipeItems === undefined) return undefined;
+  const entries = Array.isArray(body.recipeItems) ? body.recipeItems : [body.recipeItems];
+  return entries
+    .filter((entry: any) => entry && entry.ingredientProductId && entry.quantity !== '')
+    .map((entry: any) => ({ ingredientProductId: String(entry.ingredientProductId), quantity: Number(entry.quantity) }));
+};
 
 export class CatalogController {
   private readonly catalogService = new CatalogService();
 
   async products(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const [products, categories, locals] = await Promise.all([
+      const [products, categories, locals, rawMaterials] = await Promise.all([
         this.catalogService.listProducts(req.session.user!),
         this.catalogService.listProductCategories(req.session.user!),
         this.catalogService.listBranches(req.session.user!),
+        this.catalogService.listRawMaterials(req.session.user!),
       ]);
-      res.render('catalogo/productos', { products, categories, locals, user: req.session.user, error: null });
+      res.render('catalogo/productos', { products, categories, locals, rawMaterials, user: req.session.user, error: null });
     } catch (error) {
       next(error);
     }
@@ -30,6 +42,8 @@ export class CatalogController {
         unit: String(req.body.unit ?? ''),
         salePrice: Number(req.body.salePrice),
         initialQuantity: Number(req.body.initialQuantity ?? 0),
+        productType: String(req.body.productType ?? '') as ProductType,
+        recipeItems: getRecipeItems(req.body, true),
       });
       res.redirect('/catalogo/productos');
     } catch (error) {
@@ -52,6 +66,8 @@ export class CatalogController {
           req.body.currentQuantity === undefined || req.body.currentQuantity === ''
             ? undefined
             : Number(req.body.currentQuantity),
+        productType: String(req.body.productType ?? '') as ProductType,
+        recipeItems: getRecipeItems(req.body),
       });
       res.redirect('/catalogo/productos');
     } catch (error) {

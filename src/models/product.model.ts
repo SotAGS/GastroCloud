@@ -14,6 +14,7 @@ import { PurchaseDetail } from './purchase-detail.model';
 import { InventoryMovement } from './inventory-movement.model';
 import { Company } from './company.model';
 import { Local } from './local.model';
+import { ProductType } from '../enums/product-type.enum';
 
 @Table({
   tableName: 'product',
@@ -56,6 +57,9 @@ export class Product extends Model {
 
   @Column({ type: DataType.STRING(20), allowNull: false })
   declare unit: string;
+
+  @Column({ type: DataType.STRING(20), allowNull: false, defaultValue: ProductType.PRODUCT })
+  declare productType: ProductType;
 
   @Column({ type: DataType.DECIMAL(14, 2), allowNull: false, defaultValue: 0 })
   declare salePrice: number;

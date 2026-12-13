@@ -13,6 +13,9 @@ const categoryOptions = (selectedId, activeOnly) => (categories || [])
 const activeCategoryOptions = (categories || []).filter((category) => category.isActive)
   .map((category) => `<option value="${escapeHtml(category.id)}">${escapeHtml(category.name)} (${escapeHtml(category.local?.name || '')})</option>`)
   .join('');
+const rawMaterialOptions = (rawMaterials || []).map((item) =>
+  `<option value="${escapeHtml(item.id)}">${escapeHtml(item.sku ? `${item.sku} - ` : '')}${escapeHtml(item.name)} (${escapeHtml(item.unit)} · ${escapeHtml(item.local?.name || 'sucursal')})</option>`
+).join('');
 const unitOptions = (selected = 'unidad') => `
   <optgroup label="Unidades"><option value="unidad" ${selected === 'unidad' ? 'selected' : ''}>Unidad (u)</option></optgroup>
   <optgroup label="Volumen"><option value="litro" ${selected === 'litro' ? 'selected' : ''}>Litro (L)</option><option value="mililitro" ${selected === 'mililitro' ? 'selected' : ''}>Mililitro (ml)</option></optgroup>
@@ -40,10 +43,18 @@ const unitOptions = (selected = 'unidad') => `
               <div class="col-md-3"><label class="form-label">Categoría</label><select class="form-select" name="categoryId" id="new-product-category" required><option value="">Seleccionar</option>${activeCategoryOptions}</select></div>
               <div class="col-md-3"><label class="form-label">Nombre</label><input class="form-control" name="name" maxlength="120" required /></div>
               <div class="col-md-3"><label class="form-label">Código SKU</label><input class="form-control" name="sku" maxlength="40" /></div>
+              <div class="col-md-3"><label class="form-label">Tipo</label><select class="form-select" name="productType" id="new-product-type" required><option value="PRODUCT">Producto para vender</option><option value="RAW_MATERIAL">Materia prima</option></select></div>
               <div class="col-md-2"><label class="form-label">Unidad</label><select class="form-select" name="unit" required>${unitOptions()}</select></div>
               <div class="col-md-2"><label class="form-label">Precio de venta</label><input class="form-control" type="number" step="0.01" min="0" name="salePrice" value="0" required /></div>
               <div class="col-md-2"><label class="form-label">Stock inicial</label><input class="form-control" type="number" step="0.001" min="0" name="initialQuantity" value="0" /></div>
               <div class="col-md-6"><label class="form-label">Descripción</label><input class="form-control" name="description" maxlength="300" /></div>
+              <div class="col-12" id="new-product-recipe-box">
+                <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="noAdditionalIngredients" id="no-additional-ingredients" checked /><label class="form-check-label" for="no-additional-ingredients">Se vende tal cual, sin materias primas adicionales (por ejemplo, gaseosa)</label></div>
+                <div id="new-product-recipe-lines" hidden></div>
+                <template id="new-product-recipe-template"><div class="row g-2 align-items-end mb-2 recipe-line"><div class="col-md-6"><label class="form-label">Materia prima</label><select class="form-select" name="recipeItems[__INDEX__][ingredientProductId]" disabled><option value="">Seleccionar materia prima</option>${rawMaterialOptions}</select></div><div class="col-md-3"><label class="form-label">Cantidad por producto vendido</label><input class="form-control" type="number" name="recipeItems[__INDEX__][quantity]" min="0.001" step="0.001" disabled /></div><div class="col-md-2"><button class="btn btn-outline-danger remove-recipe-line" type="button">Quitar</button></div></div></template>
+                <div id="new-product-recipe-actions" hidden><button class="btn btn-sm btn-outline-light" id="add-recipe-line" type="button">Agregar materia prima</button></div>
+                ${rawMaterialOptions ? '' : '<small class="text-light-emphasis">Todavía no hay materias primas. Crea artículos de tipo “Materia prima” antes de armar una receta.</small>'}
+              </div>
               <div class="col-12"><button class="btn btn-light" type="submit">Crear producto</button><small class="text-light-emphasis ms-2">El stock inicial se registra como movimiento.</small></div>
             </form>
           `
@@ -51,7 +62,7 @@ const unitOptions = (selected = 'unidad') => `
       }
       <div class="table-responsive">
         <table class="table table-dark table-hover align-middle">
-          <thead><tr><th>Código - Producto</th><th>Categoría</th><th>Precio</th><th>Stock de mi sucursal</th><th>Estado</th><th>Acciones</th></tr></thead>
+          <thead><tr><th>Código - Producto</th><th>Tipo</th><th>Categoría</th><th>Precio</th><th>Stock de mi sucursal</th><th>Estado</th><th>Acciones</th></tr></thead>
           <tbody>
             ${(products || []).map((product) => {
               const stock = (product.stocks || []).find((item) => item.localId === user.localId);
@@ -60,6 +71,7 @@ const unitOptions = (selected = 'unidad') => `
               return `
                 <tr>
                   <td>${escapeHtml(productLabel(product))}</td>
+                  <td>${product.productType === 'RAW_MATERIAL' ? 'Materia prima' : 'Producto para vender'}</td>
                   <td>${escapeHtml(product.category?.name || '—')}</td>
                   <td>$ ${Number(product.salePrice).toFixed(2)}</td>
                   <td>${formatQuantity(stock?.currentQuantity || 0)} ${escapeHtml(product.unit)}</td>
@@ -70,9 +82,11 @@ const unitOptions = (selected = 'unidad') => `
                       <form method="post" action="/catalogo/productos/${id}" class="row g-2 mt-2">
                         <input type="hidden" name="_method" value="PUT" />
                         <input type="hidden" name="localId" value="${escapeHtml(user.localId)}" />
+                        <input type="hidden" name="noAdditionalIngredients" value="on" />
                         <div class="col-md-4"><label class="form-label">Categoría</label><select class="form-select" name="categoryId" required>${productCategories}</select></div>
                         <div class="col-md-4"><label class="form-label">Nombre</label><input class="form-control" name="name" value="${escapeHtml(product.name)}" maxlength="120" required /></div>
                         <div class="col-md-4"><label class="form-label">Código SKU</label><input class="form-control" name="sku" value="${escapeHtml(product.sku || '')}" maxlength="40" /></div>
+                        <div class="col-md-4"><label class="form-label">Tipo</label><select class="form-select" name="productType" required><option value="PRODUCT" ${product.productType !== 'RAW_MATERIAL' ? 'selected' : ''}>Producto para vender</option><option value="RAW_MATERIAL" ${product.productType === 'RAW_MATERIAL' ? 'selected' : ''}>Materia prima</option></select></div>
                         <div class="col-md-3"><label class="form-label">Unidad</label><select class="form-select" name="unit" required>${unitOptions(product.unit)}</select></div>
                         <div class="col-md-3"><label class="form-label">Precio</label><input class="form-control" type="number" step="0.01" min="0" name="salePrice" value="${Number(product.salePrice).toFixed(2)}" required /></div>
                         <div class="col-md-3"><label class="form-label">Stock actual</label><input class="form-control" type="number" step="0.001" min="0" name="currentQuantity" value="${formatQuantityInput(stock?.currentQuantity || 0)}" required /></div>
@@ -80,7 +94,8 @@ const unitOptions = (selected = 'unidad') => `
                         <div class="col-12"><button class="btn btn-sm btn-light" type="submit">Guardar</button></div>
                       </form>
                     </details>
-                    <a class="btn btn-sm btn-outline-info mt-2" href="/catalogo/productos/${id}/receta">${product.isActive ? 'Materia prima' : 'Ver receta'}</a>
+                    <span class="badge text-bg-secondary">${product.productType === 'RAW_MATERIAL' ? 'Materia prima' : 'Producto para vender'}</span>
+                    ${product.productType !== 'RAW_MATERIAL' ? `<a class="btn btn-sm btn-outline-info mt-2" href="/catalogo/productos/${id}/receta">Configurar materias primas</a>` : ''}
                     <div class="d-flex gap-1 mt-2">
                       <form method="post" action="/catalogo/productos/${id}/estado">
                         <input type="hidden" name="_method" value="PATCH" /><input type="hidden" name="isActive" value="${product.isActive ? 'false' : 'true'}" />
@@ -97,6 +112,44 @@ const unitOptions = (selected = 'unidad') => `
           </tbody>
         </table>
       </div>
+      <script>
+        (function () {
+          var type = document.getElementById('new-product-type');
+          if (!type) return;
+          var recipeBox = document.getElementById('new-product-recipe-box');
+          var checkbox = document.getElementById('no-additional-ingredients');
+          var lines = document.getElementById('new-product-recipe-lines');
+          var actions = document.getElementById('new-product-recipe-actions');
+          var template = document.getElementById('new-product-recipe-template');
+          var index = 0;
+          function refresh() {
+            var isProduct = type.value === 'PRODUCT';
+            recipeBox.hidden = !isProduct;
+            var configure = isProduct && !checkbox.checked;
+            lines.hidden = !configure;
+            actions.hidden = !configure;
+            lines.querySelectorAll('select, input').forEach(function (field) { field.disabled = !configure; field.required = configure; });
+          }
+          type.addEventListener('change', refresh);
+          checkbox.addEventListener('change', function () {
+            if (!checkbox.checked && !lines.querySelector('.recipe-line')) addLine();
+            refresh();
+          });
+          function addLine() {
+            lines.insertAdjacentHTML('beforeend', template.innerHTML.replace(/__INDEX__/g, String(index++)));
+            refresh();
+          }
+          document.getElementById('add-recipe-line').addEventListener('click', addLine);
+          lines.addEventListener('click', function (event) {
+            if (event.target.closest('.remove-recipe-line')) {
+              event.target.closest('.recipe-line').remove();
+              if (!lines.querySelector('.recipe-line')) checkbox.checked = true;
+              refresh();
+            }
+          });
+          refresh();
+        })();
+      </script>
     </section>
   `
 }) %>

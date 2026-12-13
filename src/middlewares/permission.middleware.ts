@@ -6,13 +6,13 @@ const securityService = new SecurityService();
 export const loadNavigationPermissions = (req: Request, res: Response, next: NextFunction): void => {
   const user = req.session.user;
   res.locals.canNavigate = (permission: string): boolean =>
-    Boolean(user?.role && (user.role === 'ADMIN' || user.permissions?.includes(permission)));
+    Boolean(user?.role && (user.role.trim().toUpperCase() === 'ADMIN' || user.permissions?.includes(permission)));
   next();
 };
 
 export const requirePermission = (permission: string) => {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    const roleName = req.session.user?.role;
+    const roleName = req.session.user?.role?.trim().toUpperCase();
     const roleId = req.session.user?.roleId;
     const sessionPermissions = req.session.user?.permissions || [];
 
