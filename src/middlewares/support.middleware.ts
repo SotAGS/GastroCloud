@@ -34,11 +34,12 @@ export async function supportContext(req: Request, res: Response, next: NextFunc
         include: [{ model: Role, include: [{ model: RolePermission }] }],
       });
       const role = currentUser?.role;
+      const roleName = role?.name.trim().toUpperCase();
       if (!currentUser?.isActive || (currentUser.authVersion ?? 0) !== (user.authVersion ?? 0) ||
           currentUser.companyId !== company.id || !role ||
-          (role.name === 'ADMIN' && role.companyId !== null) ||
+          (roleName === 'ADMIN' && role.companyId !== null) ||
           (role.companyId !== company.id &&
-            !(role.companyId === null && ['ADMIN', 'EMPLEADO'].includes(role.name)))) {
+            !(role.companyId === null && ['ADMIN', 'EMPLEADO'].includes(roleName ?? '')))) {
         req.session.destroy((error) => {
           if (error) next(error);
           else res.redirect('/auth/login');
@@ -46,7 +47,7 @@ export async function supportContext(req: Request, res: Response, next: NextFunc
         return;
       }
       user.roleId = role.id;
-      user.role = role.name;
+      user.role = roleName ?? 'EMPLEADO';
       user.fullName = currentUser.fullName;
       user.companyName = company.name;
       user.localId = currentUser.localId;

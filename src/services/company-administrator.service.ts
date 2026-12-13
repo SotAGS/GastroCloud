@@ -10,11 +10,11 @@ export async function requireCompanyAdministrator(user: AuthUser | null | undefi
   const actor = await User.findOne({
     where: { id: user.id, companyId: user.companyId, isActive: true },
     include: [
-      { model: Role, where: { name: UserRole.ADMIN, companyId: null }, required: true },
+      { model: Role, required: true },
       { model: Company, where: { isActive: true, isSupportOperator: false }, required: true },
     ],
   });
-  if (!actor) {
+  if (!actor || actor.role.name.trim().toUpperCase() !== UserRole.ADMIN || actor.role.companyId !== null) {
     throw new HttpError(403, 'La cuenta no está autorizada para administrar esta empresa.');
   }
   return actor;

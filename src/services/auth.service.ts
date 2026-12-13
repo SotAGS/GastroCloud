@@ -27,11 +27,12 @@ export class AuthService {
 
     const companyId = user.companyId ?? user.company?.id ?? null;
     const localId = user.localId ?? user.local?.id ?? null;
-    const isBaseRole = user.role?.companyId === null && [UserRole.ADMIN, UserRole.EMPLEADO].includes(user.role.name as UserRole);
+    const roleName = user.role?.name.trim().toUpperCase();
+    const isBaseRole = user.role?.companyId === null && [UserRole.ADMIN, UserRole.EMPLEADO].includes(roleName as UserRole);
     if (!companyId || !localId || !user.company?.isActive || !user.local?.isActive ||
         user.local.companyId !== companyId || !user.role ||
         (!isBaseRole && user.role.companyId !== companyId) ||
-        (user.role.name === UserRole.ADMIN && user.role.companyId !== null)) {
+        (roleName === UserRole.ADMIN && user.role.companyId !== null)) {
       throw new HttpError(403, 'La cuenta no tiene una asignación válida de empresa, sucursal y rol.');
     }
 
@@ -52,7 +53,7 @@ export class AuthService {
       authVersion: user.authVersion ?? 0,
       roleId: user.roleId,
       fullName: user.fullName,
-      role: user.role?.name ?? 'EMPLEADO',
+      role: roleName ?? 'EMPLEADO',
       permissions,
       companyWideAccess: user.role.companyWideAccess,
       companyId,
