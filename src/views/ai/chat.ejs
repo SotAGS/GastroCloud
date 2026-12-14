@@ -23,11 +23,11 @@
                 <p class="text-uppercase text-muted small mb-1">Asistente IA</p>
                 <h2 class="section-title">Consultas del negocio</h2>
               </div>
-              <span class="status-pill">Premium</span>
+              <div class="d-flex gap-2 align-items-center"><span class="status-pill">Premium</span><span class="status-pill"><%= aiConfigured ? 'API configurada' : 'IA sin configurar' %></span></div>
             </div>
 
             <p class="text-light-emphasis mb-3">
-              Pregunta sobre stock, ventas, compras, proveedores o productos. El asistente solo usa la información operativa de tu empresa.
+              Pregunta por stock, ventas, compras, proveedores o productos. También puedes pedir preparar una venta: se registra y descuenta stock únicamente cuando la confirmes.
             </p>
 
             <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
@@ -69,6 +69,8 @@
         const emptyState = document.getElementById('ai-chat-empty');
         const status = document.getElementById('ai-chat-status');
         const clearButton = document.getElementById('ai-clear-history');
+        const initialPendingSale = <%- JSON.stringify(pendingSale || null).replace(/</g, '\\u003c') %>;
+        let pendingSaleId = initialPendingSale?.id || null;
 
         const appendMessage = (role, content) => {
           const message = document.createElement('article');
@@ -82,6 +84,56 @@
           emptyState.hidden = true;
           transcript.scrollTop = transcript.scrollHeight;
           return message;
+        };
+
+        const saveHistory = () => {
+          try { sessionStorage.setItem(storageKey, JSON.stringify(history.slice(-80))); } catch { /* El chat funciona sin almacenamiento local. */ }
+        };
+
+        const renderPendingSale = (proposal) => {
+          pendingSaleId = proposal.id;
+          const card = document.createElement('article');
+          card.className = 'ai-message ai-message-assistant ai-sale-proposal';
+          const title = document.createElement('strong');
+          title.textContent = 'Venta pendiente de confirmación';
+          const details = document.createElement('p');
+          details.textContent = proposal.productName + ' · ' + proposal.quantity + ' ' + proposal.unit + ' · $ ' + Number(proposal.unitPrice).toFixed(2) + ' c/u · Total estimado: $ ' + Number(proposal.estimatedTotal).toFixed(2);
+          const actions = document.createElement('div');
+          actions.className = 'd-flex gap-2 mt-3 flex-wrap';
+          const confirm = document.createElement('button');
+          confirm.type = 'button'; confirm.className = 'btn btn-sm btn-success'; confirm.textContent = 'Confirmar y registrar venta';
+          const cancel = document.createElement('button');
+          cancel.type = 'button'; cancel.className = 'btn btn-sm btn-outline-light'; cancel.textContent = 'Cancelar';
+          const result = document.createElement('p'); result.className = 'mt-2 mb-0';
+          actions.append(confirm, cancel); card.append(title, details, actions, result); transcript.appendChild(card);
+          emptyState.hidden = true; transcript.scrollTop = transcript.scrollHeight;
+          confirm.addEventListener('click', async () => {
+            confirm.disabled = true; cancel.disabled = true; confirm.textContent = 'Registrando…';
+            try {
+              const response = await fetch('/ia/venta/confirmar', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ confirmationId: proposal.id }) });
+              const data = await response.json();
+              if (!response.ok) throw new Error(data.error || 'No se pudo registrar la venta.');
+              pendingSaleId = null;
+              result.textContent = 'Venta ' + data.saleNumber + ' registrada. Total: $ ' + Number(data.total).toFixed(2) + '.';
+              actions.remove();
+              if (data.ticketUrl) {
+                const link = document.createElement('a'); link.href = data.ticketUrl; link.className = 'btn btn-sm btn-outline-light mt-2'; link.textContent = 'Ver e imprimir ticket'; card.appendChild(link);
+              }
+              history.push({ role: 'assistant', content: result.textContent }); saveHistory();
+            } catch (error) {
+              pendingSaleId = null;
+              actions.remove();
+              result.textContent = (error instanceof Error ? error.message : 'No se pudo confirmar el resultado.') + ' Revisá la lista de ventas antes de volver a solicitarla.';
+            }
+          });
+          cancel.addEventListener('click', async () => {
+            cancel.disabled = true;
+            try {
+              await fetch('/ia/venta/cancelar', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ confirmationId: proposal.id }) });
+            } finally {
+              pendingSaleId = null; actions.remove(); result.textContent = 'Propuesta cancelada. No se registró ninguna venta ni se descontó stock.';
+            }
+          });
         };
 
         const readHistory = () => {
@@ -105,13 +157,16 @@
             appendMessage('assistant', <%- JSON.stringify(answer || '').replace(/</g, '\\u003c') %>);
           }
         }
-        try { sessionStorage.setItem(storageKey, JSON.stringify(history.slice(-80))); } catch { /* El chat sigue funcionando sin almacenamiento local. */ }
+        saveHistory();
+        if (initialPendingSale) renderPendingSale(initialPendingSale);
 
         clearButton.addEventListener('click', () => {
           history = [];
           transcript.querySelectorAll('.ai-message').forEach((message) => message.remove());
           emptyState.hidden = false;
           status.hidden = true;
+          if (pendingSaleId) fetch('/ia/venta/cancelar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirmationId: pendingSaleId }) }).catch(() => {});
+          pendingSaleId = null;
           try { sessionStorage.removeItem(storageKey); } catch { /* El borrado visual se mantiene. */ }
           textarea.focus();
         });
@@ -122,9 +177,15 @@
           if (!question) { textarea.focus(); return; }
 
           status.hidden = true;
+          if (pendingSaleId) {
+            fetch('/ia/venta/cancelar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirmationId: pendingSaleId }) }).catch(() => {});
+            pendingSaleId = null;
+            transcript.querySelectorAll('.ai-sale-proposal button').forEach((button) => { button.disabled = true; });
+          }
+          const priorHistory = history.slice(-12);
           appendMessage('user', question);
           history.push({ role: 'user', content: question });
-          try { sessionStorage.setItem(storageKey, JSON.stringify(history.slice(-80))); } catch { /* Opcional. */ }
+          saveHistory();
           textarea.value = '';
           sendButton.disabled = true;
           sendButton.textContent = 'Consultando…';
@@ -135,7 +196,7 @@
             const response = await fetch(form.action, {
               method: 'POST',
               headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', Accept: 'application/json' },
-              body: new URLSearchParams({ question }),
+              body: new URLSearchParams({ question, history: JSON.stringify(priorHistory) }),
             });
             const result = await response.json();
             pending.remove();
@@ -143,7 +204,8 @@
             const answer = String(result.answer || '').trim() || 'No recibí una respuesta con contenido. Intenta reformular la pregunta.';
             appendMessage('assistant', answer);
             history.push({ role: 'assistant', content: answer });
-            try { sessionStorage.setItem(storageKey, JSON.stringify(history.slice(-80))); } catch { /* Opcional. */ }
+            saveHistory();
+            if (result.pendingSale) renderPendingSale(result.pendingSale);
           } catch (error) {
             pending.remove();
             const message = error instanceof Error ? error.message : 'El asistente no pudo responder. Intenta nuevamente.';
@@ -151,7 +213,7 @@
             history.push({ role: 'assistant', content: message });
             status.textContent = message;
             status.hidden = false;
-            try { sessionStorage.setItem(storageKey, JSON.stringify(history.slice(-80))); } catch { /* Opcional. */ }
+            saveHistory();
           } finally {
             sendButton.disabled = false;
             sendButton.textContent = 'Enviar pregunta';
