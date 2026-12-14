@@ -15,8 +15,8 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character
         <a class="btn btn-outline-light" href="/reportes/auditoria">Limpiar</a>
         <a class="btn btn-outline-light" href="/reportes/auditoria/pdf?from=${encodeURIComponent(dateRange?.from || '')}&to=${encodeURIComponent(dateRange?.to || '')}">Descargar PDF</a>
       </form>
-      <div class="table-responsive"><table class="table table-dark table-hover"><thead><tr><th>Fecha</th><th>Usuario</th><th>Evento</th><th>Sucursal</th></tr></thead>
-        <tbody>${events.map((event) => `<tr><td>${escapeHtml(new Date(event.createdAt).toLocaleString('es-AR'))}</td><td>${escapeHtml(event.userName)}</td><td>${event.eventType === 'INGRESO' ? 'Ingreso' : 'Egreso'}</td><td>${escapeHtml(event.localId || '—')}</td></tr>`).join('') || '<tr><td colspan="4">Todavía no hay accesos registrados.</td></tr>'}</tbody>
+      <div class="table-responsive"><table class="table table-dark table-hover"><thead><tr><th>Fecha</th><th>Usuario</th><th>Evento</th></tr></thead>
+        <tbody>${events.map((event) => `<tr><td>${escapeHtml(new Date(event.createdAt).toLocaleString('es-AR'))}</td><td>${escapeHtml(event.userName)}</td><td>${event.eventType === 'INGRESO' ? 'Ingreso' : 'Egreso'}</td></tr>`).join('') || '<tr><td colspan="3">Todavía no hay accesos registrados.</td></tr>'}</tbody>
       </table></div>
       <div>${page > 1 ? `<a href="/reportes/auditoria?page=${page - 1}&from=${encodeURIComponent(dateRange.from)}&to=${encodeURIComponent(dateRange.to)}">Anterior</a>` : ''} <span>Página ${page}</span> ${hasNext ? `<a href="/reportes/auditoria?page=${page + 1}&from=${encodeURIComponent(dateRange.from)}&to=${encodeURIComponent(dateRange.to)}">Siguiente</a>` : ''}</div>
     </section>

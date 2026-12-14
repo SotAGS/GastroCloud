@@ -26,12 +26,11 @@ router.get('/auditoria/pdf', requireAuth, requirePermission('reportes:view'), as
     ReportExportService.sendPdf(res, {
       title: 'Auditoría de accesos',
       description: dateRange.error || 'Ingresos y egresos de las cuentas de esta empresa.',
-      headers: ['Fecha', 'Usuario', 'Evento', 'Sucursal'],
+      headers: ['Fecha', 'Usuario', 'Evento'],
       rows: events.map((event) => [
         new Date(event.createdAt).toLocaleString('es-AR'),
         event.userName,
         event.eventType === 'INGRESO' ? 'Ingreso' : 'Egreso',
-        event.localId || '—',
       ]),
     }, dateRange, `gastrocloud-auditoria-${downloadDate(dateRange)}`);
   } catch (error) { next(error); }
@@ -39,7 +38,7 @@ router.get('/auditoria/pdf', requireAuth, requirePermission('reportes:view'), as
 
 router.get('/soporte/pdf', requireAuth, requirePermission('reportes:view'), async (req, res, next) => {
   try {
-    const { companyId, localId } = getTenantScope(req.session.user);
+    const { companyId } = getTenantScope(req.session.user);
     const dateRange = parseDateRange(req.query.from, req.query.to);
     const activities = await SupportActivity.findAll({
       where: { companyId, ...timestampDateWhere(dateRange, 'createdAt') },
@@ -48,7 +47,7 @@ router.get('/soporte/pdf', requireAuth, requirePermission('reportes:view'), asyn
     });
     ReportExportService.sendPdf(res, {
       title: 'Actividad de soporte',
-      description: dateRange.error || `Registro de actividad de soporte${localId ? ' para la sucursal del usuario' : ''}.`,
+      description: dateRange.error || 'Registro de actividad de soporte de la empresa.',
       headers: ['Fecha', 'Usuario', 'Tipo', 'Acción', 'Método', 'Ruta'],
       rows: activities.map((activity) => [
         new Date(activity.createdAt).toLocaleString('es-AR'),

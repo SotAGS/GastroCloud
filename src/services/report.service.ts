@@ -2,7 +2,7 @@ import { col, fn, Op, QueryTypes } from 'sequelize';
 import { PurchaseStatus } from '../enums/purchase-status.enum';
 import { SaleStatus } from '../enums/sale-status.enum';
 import { AuthUser } from '../interfaces/auth-user.interface';
-import { InventoryMovement, Local, Product, Sale, Stock } from '../models';
+import { InventoryMovement, Product, Sale, Stock } from '../models';
 import { sequelize } from '../config/database.config';
 import { getTenantScope } from '../utils/tenant-scope.util';
 import { DateRangeFilter, timestampDateWhere } from '../utils/date-range.util';
@@ -23,12 +23,12 @@ export class ReportService {
     const quantity = (value: number | string, unit?: string) => formatProductQuantity(value, unit);
 
     switch (reportType) {
-      case 'ventas-sucursal':
+      case 'ventas-empresa':
         return {
-          title: 'Ventas por sucursal',
-          description: 'Importe y cantidad de ventas confirmadas de cada sucursal.',
-          headers: ['Sucursal', 'Importe vendido', 'Ventas'],
-          rows: report.salesByLocal.map((row) => [row.name, money(row.total), String(row.count)]),
+          title: 'Ventas de la empresa',
+          description: 'Importe total y cantidad de ventas confirmadas en la empresa durante el período seleccionado.',
+          headers: ['Período', 'Importe vendido', 'Ventas'],
+          rows: [['Total de la empresa', money(report.salesTotal), String(report.salesCount)]],
         };
       case 'ventas-mensuales':
         return {
@@ -48,10 +48,9 @@ export class ReportService {
         return {
           title: 'Ventas del período',
           description: 'Hasta 15 ventas más recientes dentro del rango seleccionado.',
-          headers: ['Número', 'Sucursal', 'Fecha', 'Estado', 'Total'],
+          headers: ['Número', 'Fecha', 'Estado', 'Total'],
           rows: report.recentSales.map((sale) => [
             sale.saleNumber,
-            sale.local?.name || '—',
             new Date(sale.soldAt).toLocaleString('es-AR'),
             sale.status === 'CANCELLED' ? 'Anulada' : 'Completada',
             money(Number(sale.total)),
@@ -94,21 +93,33 @@ export class ReportService {
       case 'stock-periodo':
       case 'stock-bajo': {
         const rows = await this.getStockAtPeriod(user, dateRange);
-        const selected = reportType === 'stock-bajo'
-          ? rows.filter((row) => row.closingQuantity <= row.minimumQuantity)
-          : rows;
+        const products = new Map<string, typeof rows[number]>();
+        for (const row of rows) {
+          const productKey = `${row.product}\u0000${row.unit}`;
+          const existing = products.get(productKey);
+          if (!existing) products.set(productKey, { ...row });
+          else {
+            existing.openingQuantity += row.openingQuantity;
+            existing.closingQuantity += row.closingQuantity;
+            existing.minimumQuantity += row.minimumQuantity;
+            existing.change += row.change;
+          }
+        }
+        const selected = [...products.values()].filter((row) =>
+          reportType !== 'stock-bajo' || row.closingQuantity <= row.minimumQuantity,
+        );
         return reportType === 'stock-bajo'
           ? {
               title: 'Stock bajo o en mínimo',
               description: 'Productos cuyo stock al cierre del período está en el mínimo o por debajo.',
-              headers: ['Sucursal', 'Producto', 'Disponible al cierre', 'Mínimo'],
-              rows: selected.map((row) => [row.local, row.product, quantity(row.closingQuantity, row.unit), quantity(row.minimumQuantity, row.unit)]),
+              headers: ['Producto', 'Disponible al cierre', 'Mínimo'],
+              rows: selected.map((row) => [row.product, quantity(row.closingQuantity, row.unit), quantity(row.minimumQuantity, row.unit)]),
             }
           : {
-              title: 'Existencias por sucursal',
+              title: 'Existencias de la empresa',
               description: 'Stock al inicio y al cierre del período, calculado desde los movimientos registrados.',
-              headers: ['Sucursal', 'Producto', 'Stock inicial', 'Entradas/salidas netas', 'Stock final'],
-              rows: selected.map((row) => [row.local, row.product, quantity(row.openingQuantity, row.unit), quantity(row.change, row.unit), quantity(row.closingQuantity, row.unit)]),
+              headers: ['Producto', 'Stock inicial', 'Entradas/salidas netas', 'Stock final'],
+              rows: selected.map((row) => [row.product, quantity(row.openingQuantity, row.unit), quantity(row.change, row.unit), quantity(row.closingQuantity, row.unit)]),
             };
       }
       case 'movimientos-stock': {
@@ -116,17 +127,16 @@ export class ReportService {
         const filters = [
           dateRange.startAt ? 'AND m.movement_date >= :startAt' : '',
           dateRange.endExclusive ? 'AND m.movement_date < :endExclusive' : '',
-          scope.localId ? 'AND l.id = :localId' : '',
+          scope.localId ? 'AND st.local_id = :localId' : '',
         ].filter(Boolean).join('\n');
         const rows = await sequelize.query<{
-          date: Date; local: string; product: string; unit: string; movementType: string; originType: string; quantity: string;
+          date: Date; product: string; unit: string; movementType: string; originType: string; quantity: string;
         }>(
-          `SELECT m.movement_date AS date, l.name AS local, p.name AS product, p.unit,
+          `SELECT m.movement_date AS date, p.name AS product, p.unit,
                   m.movement_type AS "movementType", m.origin_type AS "originType", m.quantity::text AS quantity
            FROM inventory_movement m
            JOIN product p ON p.id = m.product_id
            JOIN stock st ON st.id = m.stock_id
-           JOIN local l ON l.id = st.local_id
            WHERE p.company_id = :companyId ${filters}
            ORDER BY m.movement_date DESC, m.created_at DESC
            LIMIT 2000`,
@@ -143,9 +153,9 @@ export class ReportService {
         return {
           title: 'Movimientos de stock',
           description: 'Entradas, salidas y ajustes de inventario registrados en el período (máximo 2.000 filas).',
-          headers: ['Fecha', 'Sucursal', 'Producto', 'Movimiento', 'Origen', 'Cantidad'],
+          headers: ['Fecha', 'Producto', 'Movimiento', 'Origen', 'Cantidad'],
           rows: rows.map((row) => [
-            new Date(row.date).toLocaleString('es-AR'), row.local, row.product,
+            new Date(row.date).toLocaleString('es-AR'), row.product,
             row.movementType === 'ENTRADA' ? 'Entrada' : row.movementType === 'SALIDA' ? 'Salida' : 'Ajuste',
             row.originType === 'COMPRA' ? 'Compra' : row.originType === 'VENTA' ? 'Venta' : 'Ajuste manual',
             quantity(row.quantity, row.unit),
@@ -226,10 +236,11 @@ export class ReportService {
     if (dateRange.from) replacements.dateFrom = dateRange.from;
     if (dateRange.to) replacements.dateTo = dateRange.to;
 
-    const [salesTotal, purchasesTotal, monthlySales, localTotals, recentSales, stocks, movementCount] = await Promise.all([
+    const [salesTotal, salesCount, purchasesTotal, monthlySales, recentSales, stocks, movementCount] = await Promise.all([
       Sale.sum('total', {
         where: { companyId, status: SaleStatus.COMPLETED, ...saleDateWhere },
       }),
+      Sale.count({ where: { companyId, status: SaleStatus.COMPLETED, ...saleDateWhere } }),
       sequelize.query<{ total: string }>(
         `SELECT COALESCE(SUM(pd.received_quantity * pd.unit_cost), 0)::text AS total
          FROM purchase p
@@ -259,20 +270,13 @@ export class ReportService {
         order: [[fn('date_trunc', 'month', col('sold_at')), 'ASC']],
       }),
       Sale.findAll({
-        attributes: ['localId', [fn('sum', col('total')), 'total'], [fn('count', col('id')), 'count']],
-        where: { companyId, status: SaleStatus.COMPLETED, ...saleDateWhere },
-        group: ['local_id'],
-      }),
-      Sale.findAll({
         where: { companyId, ...timestampDateWhere(dateRange, 'soldAt') },
-        include: [{ model: Local, attributes: ['id', 'name'] }],
         order: [['soldAt', 'DESC']],
         limit: 15,
       }),
       Stock.findAll({
         include: [
           { model: Product, where: { companyId }, attributes: ['id', 'name', 'unit'] },
-          { model: Local, where: { companyId }, attributes: ['id', 'name'] },
         ],
         order: [['currentQuantity', 'ASC']],
       }),
@@ -282,8 +286,7 @@ export class ReportService {
       }),
     ]);
 
-    const [locals, bestSellingProducts, stockByLocal] = await Promise.all([
-      Local.findAll({ where: { companyId }, attributes: ['id', 'name'], order: [['name', 'ASC']] }),
+    const [bestSellingProducts] = await Promise.all([
       sequelize.query<{ productId: string; name: string; unit: string; quantity: string; total: string }>(
         `SELECT p.id AS "productId", p.name, p.unit, SUM(sd.quantity)::text AS quantity, SUM(sd.line_total)::text AS total
          FROM sale_detail sd JOIN sale s ON s.id = sd.sale_id JOIN product p ON p.id = sd.product_id
@@ -301,26 +304,13 @@ export class ReportService {
           type: QueryTypes.SELECT,
         },
       ),
-      Stock.findAll({
-        attributes: ['localId', 'productId', 'currentQuantity'],
-        include: [
-          { model: Product, where: { companyId }, attributes: ['id', 'name', 'unit'] },
-          { model: Local, where: { companyId }, attributes: ['id', 'name'] },
-        ],
-        order: [['localId', 'ASC'], ['productId', 'ASC']],
-      }),
     ]);
 
-    const localTotalsById = new Map(
-      localTotals.map((row) => [
-        String(row.get('localId')),
-        { total: Number(row.get('total')), count: Number(row.get('count')) },
-      ]),
-    );
     const lowStock = stocks.filter((stock) => Number(stock.currentQuantity) <= Number(stock.minimumQuantity));
 
     return {
       salesTotal: Number(salesTotal ?? 0),
+      salesCount,
       purchasesTotal: Number(purchasesTotal[0]?.total ?? 0),
       monthlySales: monthlySales.map((row) => {
         const month = row.get('month');
@@ -331,19 +321,10 @@ export class ReportService {
           count: Number(row.get('count')),
         };
       }),
-      salesByLocal: locals.map((local) => {
-        const total = localTotalsById.get(local.id);
-        return { name: local.name, total: Number(total?.total ?? 0), count: Number(total?.count ?? 0) };
-      }),
       bestSellingProducts: bestSellingProducts.map((row) => ({
         ...row,
         quantity: Number(row.quantity),
         total: Number(row.total),
-      })),
-      stockByLocal: stockByLocal.map((stock) => ({
-        local: stock.local,
-        product: stock.product,
-        quantity: Number(stock.currentQuantity),
       })),
       recentSales,
       lowStock,

@@ -5,11 +5,11 @@ import { ReportExportService } from '../services/report-export.service';
 import { HttpError } from '../utils/http-error.util';
 
 export const REPORT_CARDS = [
-  { slug: 'ventas-sucursal', title: 'Ventas por sucursal', description: 'Compara el importe y la cantidad de ventas.' },
+  { slug: 'ventas-empresa', title: 'Ventas de la empresa', description: 'Consulta el importe total y la cantidad de operaciones.' },
   { slug: 'ventas-mensuales', title: 'Ventas por mes', description: 'Consulta cómo evolucionaron las ventas.' },
   { slug: 'productos-mas-vendidos', title: 'Productos más vendidos', description: 'Identifica los productos con más unidades vendidas.' },
   { slug: 'ventas-recientes', title: 'Ventas del período', description: 'Revisa las últimas ventas registradas.' },
-  { slug: 'stock-periodo', title: 'Existencias por sucursal', description: 'Compara stock inicial, variación y stock final.' },
+  { slug: 'stock-periodo', title: 'Existencias de la empresa', description: 'Consulta el stock inicial, sus cambios y el stock final.' },
   { slug: 'stock-bajo', title: 'Stock bajo o en mínimo', description: 'Detecta productos que necesitan reposición.' },
   { slug: 'movimientos-stock', title: 'Movimientos de stock', description: 'Consulta entradas, salidas y ajustes.' },
   { slug: 'compras-proveedor', title: 'Compras por proveedor', description: 'Compara pedidos e importes recibidos.' },
