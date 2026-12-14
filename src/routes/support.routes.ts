@@ -7,7 +7,6 @@ import { requireAuth } from '../middlewares/auth.middleware';
 import { Company, Role, SupportAccount, SupportActivity, User } from '../models';
 import { HttpError } from '../utils/http-error.util';
 import { Op } from 'sequelize';
-import { parseDateRange } from '../utils/date-range.util';
 import { SupportCompanyService } from '../services/support-company.service';
 import { SubscriptionReviewService } from '../services/subscription-review.service';
 
@@ -80,11 +79,10 @@ router.get('/empresas', async (req, res, next) => {
   try {
     const support = req.session.support!;
     if (support.targetCompanyId) { res.redirect('/dashboard'); return; }
-    const dateRange = parseDateRange(req.query.from, req.query.to);
     const sort = ['name', 'plan-asc', 'plan-desc', 'amount-asc', 'amount-desc'].includes(String(req.query.sort)) ? String(req.query.sort) : 'name';
     const companies = await supportCompanyService.listCompanies(support.homeCompanyId, sort);
     const financialReport = support.canManageSupport
-      ? await supportCompanyService.getRevenueReport(support.homeCompanyId, dateRange, sort)
+      ? await supportCompanyService.getRevenueReport(support.homeCompanyId, sort)
       : null;
     const pendingSubscriptionRequests = support.canManageSupport
       ? await supportCompanyService.listPendingSubscriptionRequests()
@@ -95,7 +93,6 @@ router.get('/empresas', async (req, res, next) => {
       canManageSupport: support.canManageSupport,
       financialReport,
       pendingSubscriptionRequests,
-      dateRange,
       sort,
     });
   } catch (error) { next(error); }

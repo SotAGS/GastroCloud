@@ -136,9 +136,11 @@ Para una base existente, realiza un respaldo y aplica la migración de solicitud
 psql -h <host-externo> -p 5432 -U <usuario> -d <base> -W -v ON_ERROR_STOP=1 -f scripts\migrations\017_subscription_approval.sql
 ```
 
+Aplica también `scripts\migrations\018_review_legacy_premium.sql` antes de desplegar. Las empresas Premium activas sin una aprobación registrada se ponen en Freemium y quedan en la cola de revisión de GC. Al aprobarlas, Premium se activa nuevamente por 30 días.
+
 En **Mi plan**, el administrador de una empresa Freemium puede solicitar Premium por 30 días. La demo registra ARS 1 como importe de prueba, pero no procesa el cobro. La solicitud queda pendiente para GC; un administrador de GC debe verificar el pago por el medio acordado y aprobarla desde **Empresas vinculadas**. Solo al aprobarla se activa Premium. Rechazarla deja la empresa en Freemium. Hay como máximo una solicitud pendiente por empresa.
 
-La estimación del reporte de GC usa ARS 1 por empresa Premium activa, por ser un precio ficticio de demostración; no representa ingresos reales. Los pagos del proveedor Mercado Pago siguen siendo únicamente de sandbox y no se activan en producción. Premium dura 30 días desde la aprobación; no hay renovación automática. Los Premium existentes sin fecha de vencimiento se conservan sin vencimiento.
+El reporte de GC separa el valor mensual estimado de los planes activos del importe de solicitudes aprobadas; ARS 1 es ficticio y no representa ingresos reales. Premium dura 30 días desde la aprobación; no hay renovación automática. Las empresas Premium anteriores al flujo de revisión quedan en Freemium hasta que GC valide su solicitud.
 
 ### Roles personalizables: migración obligatoria
 
