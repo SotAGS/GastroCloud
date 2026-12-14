@@ -93,7 +93,7 @@
                 <td><%= new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(company.approvedRequestAmount) %></td>
                 <td><%= new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(company.monthlyEstimate) %><small class="d-block text-light-emphasis">importe de prueba</small></td>
                 <td><%= company.activeEmployees %></td><td><%= company.suspendedEmployees %></td>
-                <td><div class="d-flex gap-2 flex-wrap"><a class="btn btn-sm btn-outline-light" href="/soporte/empresas/<%= company.id %>/empleados">Empleados</a><form method="post" action="/soporte/acceder/<%= company.id %>"><button class="btn btn-sm <%= company.isActive ? 'btn-light' : 'btn-outline-light' %>"><%= company.isActive ? 'Consultar' : 'Consultar empresa' %></button></form></div></td>
+                <td><div class="d-flex gap-2 flex-wrap"><a class="btn btn-sm btn-outline-light" href="/soporte/empresas/<%= company.id %>/empleados">Empleados</a><form method="post" action="/soporte/acceder/<%= company.id %>"><button class="btn btn-sm <%= company.isActive ? 'btn-light' : 'btn-outline-light' %>"><%= company.isActive ? 'Consultar' : 'Consultar empresa' %></button></form><% if (canManageSupport) { %><button class="btn btn-sm <%= company.isActive ? 'btn-outline-warning' : 'btn-outline-success' %>" type="button" data-company-state data-company-id="<%= company.id %>" data-company-name="<%= company.name %>" data-company-active="<%= company.isActive %>"><%= company.isActive ? 'Dar de baja' : 'Reactivar' %></button><% } %></div></td>
               </tr>
             <% }) %>
             <% if (!companies.length) { %><tr><td colspan="9">No hay empresas vinculadas.</td></tr><% } %>
@@ -101,6 +101,43 @@
         </table>
       </div>
     </section>
+    <% if (canManageSupport) { %>
+      <dialog class="user-state-dialog" id="company-state-dialog" aria-labelledby="company-state-title">
+        <h2 class="section-title h4" id="company-state-title">Estado de la empresa</h2>
+        <p class="text-light-emphasis" id="company-state-description"></p>
+        <div class="user-state-dialog-actions">
+          <form id="company-suspend-form" method="post"><input type="hidden" name="action" value="suspender" /><button class="btn btn-warning w-100" type="submit">Dar de baja</button></form>
+          <form id="company-reactivate-form" method="post"><input type="hidden" name="action" value="reactivar" /><button class="btn btn-success w-100" type="submit">Reactivar empresa</button></form>
+          <button class="btn btn-outline-light" type="button" data-close-company-state>Cancelar</button>
+        </div>
+      </dialog>
+      <script>
+        (() => {
+          const dialog = document.getElementById('company-state-dialog');
+          const description = document.getElementById('company-state-description');
+          const suspendForm = document.getElementById('company-suspend-form');
+          const reactivateForm = document.getElementById('company-reactivate-form');
+          document.querySelectorAll('[data-company-state]').forEach((button) => {
+            button.addEventListener('click', () => {
+              const id = button.dataset.companyId;
+              const name = button.dataset.companyName;
+              const active = button.dataset.companyActive === 'true';
+              document.getElementById('company-state-title').textContent = active ? 'Dar de baja a ' + name : 'Reactivar ' + name;
+              description.textContent = active
+                ? 'Se bloqueará el ingreso de todos sus usuarios. La información se conserva y la empresa podrá reactivarse más adelante.'
+                : 'Los usuarios de esta empresa volverán a poder ingresar. Sus datos se conservan.';
+              suspendForm.action = '/soporte/empresas/' + id + '/estado';
+              reactivateForm.action = '/soporte/empresas/' + id + '/estado';
+              suspendForm.hidden = !active;
+              reactivateForm.hidden = active;
+              dialog.showModal();
+            });
+          });
+          dialog.addEventListener('cancel', (event) => event.preventDefault());
+          dialog.querySelector('[data-close-company-state]').addEventListener('click', () => dialog.close());
+        })();
+      </script>
+    <% } %>
   </main>
 </body>
 </html>

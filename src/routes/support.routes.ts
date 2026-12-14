@@ -118,6 +118,17 @@ router.post('/empresas/:companyId/solicitudes/:requestId/:decision',
   },
 );
 
+router.post('/empresas/:companyId/estado', param('companyId').isUUID(), body('action').isIn(['suspender', 'reactivar']), async (req, res, next) => {
+  try {
+    if (!validationResult(req).isEmpty()) throw new HttpError(400, 'La empresa o la acción no son válidas.');
+    const support = req.session.support!;
+    if (!support.canManageSupport || support.targetCompanyId) throw new HttpError(403, 'Solo un administrador de GC puede dar de baja o reactivar empresas.');
+    const isActive = req.body.action === 'reactivar';
+    await supportCompanyService.setCompanyStatus(support.homeCompanyId, String(req.params?.companyId), req.session.user!.id, isActive);
+    res.redirect('/soporte/empresas?estado=actualizado');
+  } catch (error) { next(error); }
+});
+
 router.get('/empresas/:companyId/empleados', param('companyId').isUUID(), async (req, res, next) => {
   try {
     if (!validationResult(req).isEmpty()) throw new HttpError(400, 'Empresa inválida.');

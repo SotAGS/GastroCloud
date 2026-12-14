@@ -1,6 +1,7 @@
 import { Op } from 'sequelize';
 import { getEffectiveSubscriptionPlan } from './account-policy.service';
-import { Company, Role, SubscriptionRequest, User } from '../models';
+import { Company, Role, SubscriptionRequest, SupportActivity, User } from '../models';
+import { sequelize } from '../config/database.config';
 import { HttpError } from '../utils/http-error.util';
 import { PREMIUM_TEST_AMOUNT_ARS } from './subscription-review.service';
 
@@ -109,5 +110,32 @@ export class SupportCompanyService {
       order: [['createdAt', 'ASC']],
     });
     return requests;
+  }
+
+  async setCompanyStatus(homeCompanyId: string, companyId: string, actorId: string, isActive: boolean): Promise<void> {
+    await sequelize.transaction(async (transaction) => {
+      const company = await Company.findOne({
+        where: { id: companyId, isSupportOperator: false },
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+      if (!company || company.id === homeCompanyId) throw new HttpError(404, 'La empresa vinculada no está disponible.');
+      if (company.isActive === isActive) {
+        throw new HttpError(409, isActive ? 'La empresa ya está activa.' : 'La empresa ya está dada de baja.');
+      }
+      const actor = await User.findOne({ where: { id: actorId, companyId: homeCompanyId }, transaction });
+      if (!actor) throw new HttpError(403, 'La cuenta de soporte ya no está disponible.');
+      company.isActive = isActive;
+      await company.save({ transaction });
+      await SupportActivity.create({
+        companyId: company.id,
+        userId: actor.id,
+        userName: actor.username,
+        actorType: 'ADMIN_GC',
+        method: 'POST',
+        path: '/soporte/empresas/estado',
+        action: isActive ? 'REACTIVACION_EMPRESA' : 'BAJA_EMPRESA',
+      }, { transaction });
+    });
   }
 }
