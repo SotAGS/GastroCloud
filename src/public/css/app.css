@@ -488,6 +488,105 @@ body {
   z-index: 50;
 }
 
+.ticket-company {
+  color: #fff;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.ticket-total {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid rgba(255, 255, 255, 0.25);
+  padding-top: 12px;
+  font-size: 1.25rem;
+}
+
+@media print {
+  @page {
+    margin: 8mm;
+  }
+
+  body,
+  .app-grid,
+  .content-panel,
+  .content-main {
+    display: block !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    color: #111 !important;
+  }
+
+  .sidebar,
+  .topbar,
+  .ai-fab,
+  .no-print {
+    display: none !important;
+  }
+
+  .content-main > *:not(.sale-ticket) {
+    display: none !important;
+  }
+
+  .sale-ticket {
+    width: 100% !important;
+    max-width: 80mm;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+    color: #111 !important;
+  }
+
+  .sale-ticket h2,
+  .sale-ticket h4,
+  .sale-ticket p,
+  .sale-ticket span,
+  .sale-ticket strong {
+    color: #111 !important;
+  }
+
+  .sale-ticket .ticket-company {
+    font-size: 18pt;
+  }
+
+  .sale-ticket .text-light-emphasis,
+  .sale-ticket .text-warning {
+    color: #333 !important;
+  }
+
+  .sale-ticket .table-responsive {
+    overflow: visible !important;
+  }
+
+  .sale-ticket .table {
+    width: 100% !important;
+    min-width: 0 !important;
+    margin-bottom: 0 !important;
+    color: #111 !important;
+    background: #fff !important;
+    font-size: 9pt;
+  }
+
+  .sale-ticket .table th,
+  .sale-ticket .table td {
+    padding: 5px 2px !important;
+    border-color: #aaa !important;
+    color: #111 !important;
+    background: #fff !important;
+  }
+
+  .sale-ticket .ticket-total {
+    border-color: #555 !important;
+  }
+}
+
 .ai-chat-shell {
   max-width: 900px;
 }
