@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="920" viewBox="0 0 1600 920" role="img" aria-labelledby="title desc">
+  <title id="title">Cobertura de pruebas automatizadas</title>
+  <desc id="desc">Áreas cubiertas por pruebas automatizadas de empresa, permisos, ventas, stock y catálogo.</desc>
+  <defs>
+    <style>text{font-family:Arial,Helvetica,sans-serif;fill:#17324f}.title{font-size:35px;font-weight:700}.sub{font-size:18px;fill:#58718b}.body{font-size:17px}.small{font-size:15px;fill:#526b84}.tag{font-size:15px;font-family:Consolas,monospace;fill:#164d7b}.card{fill:#f3f7fb;stroke:#9bb2c9;stroke-width:2}</style>
+  </defs>
+  <rect width="1600" height="920" fill="#fff"/>
+  <text x="60" y="72" class="title">Cobertura de pruebas automatizadas</text>
+  <text x="60" y="108" class="sub">Áreas verificadas y archivos de prueba del proyecto</text>
+  <g>
+    <rect x="60" y="155" width="465" height="290" rx="20" class="card"/><rect x="60" y="155" width="465" height="62" rx="20" fill="#123b62"/><text x="292" y="196" text-anchor="middle" style="font:700 20px Arial;fill:white">Empresa y aislamiento de datos</text>
+    <text x="95" y="258" class="body">Verifica el alcance de la cuenta</text><text x="95" y="286" class="body">y el rechazo de otra empresa.</text><text x="95" y="342" class="tag">tenant-policy.test.js</text><text x="95" y="371" class="tag">recovery-integration.test.js</text><text x="95" y="414" class="small">La integración requiere PostgreSQL.</text>
+  </g>
+  <g>
+    <rect x="565" y="155" width="465" height="290" rx="20" class="card"/><rect x="565" y="155" width="465" height="62" rx="20" fill="#123b62"/><text x="797" y="196" text-anchor="middle" style="font:700 20px Arial;fill:white">Permisos y roles</text>
+    <text x="600" y="258" class="body">Comprueba límites de Freemium,</text><text x="600" y="286" class="body">permisos por rol y acceso ADMIN.</text><text x="600" y="342" class="tag">tenant-policy.test.js</text><text x="600" y="371" class="tag">support-integration.test.js</text><text x="600" y="414" class="small">Incluye controles del contexto de soporte.</text>
+  </g>
+  <g>
+    <rect x="1070" y="155" width="465" height="290" rx="20" class="card"/><rect x="1070" y="155" width="465" height="62" rx="20" fill="#123b62"/><text x="1302" y="196" text-anchor="middle" style="font:700 20px Arial;fill:white">Ventas y stock</text>
+    <text x="1105" y="258" class="body">Valida cantidades, disponibilidad,</text><text x="1105" y="286" class="body">precios históricos y alcance local.</text><text x="1105" y="342" class="tag">tenant-policy.test.js</text><text x="1105" y="371" class="tag">shared-products.test.js</text><text x="1105" y="414" class="small">Incluye consumo de recetas e ingredientes.</text>
+  </g>
+  <g>
+    <rect x="310" y="495" width="465" height="290" rx="20" class="card"/><rect x="310" y="495" width="465" height="62" rx="20" fill="#123b62"/><text x="542" y="536" text-anchor="middle" style="font:700 20px Arial;fill:white">Catálogo y recetas</text>
+    <text x="345" y="598" class="body">Comprueba insumos, productos de venta,</text><text x="345" y="626" class="body">recetas y formularios del catálogo.</text><text x="345" y="682" class="tag">shared-products.test.js</text><text x="345" y="725" class="small">Prueba productos directos y elaborados.</text>
+  </g>
+  <g>
+    <rect x="825" y="495" width="465" height="290" rx="20" class="card"/><rect x="825" y="495" width="465" height="62" rx="20" fill="#123b62"/><text x="1057" y="536" text-anchor="middle" style="font:700 20px Arial;fill:white">Reportes e indicadores</text>
+    <text x="860" y="598" class="body">Revisa la clasificación del stock</text><text x="860" y="626" class="body">crítico, próximo al mínimo y correcto.</text><text x="860" y="682" class="tag">report-charts.test.js</text><text x="860" y="725" class="small">Comprueba los estados del gráfico de stock.</text>
+  </g>
+  <rect x="60" y="825" width="1475" height="58" rx="14" fill="#e8f2fc" stroke="#3973a8" stroke-width="2"/>
+  <text x="797" y="862" text-anchor="middle" class="body">La cobertura representa los comportamientos nombrados; no implica que cada ruta o escenario esté probado.</text>
+</svg>

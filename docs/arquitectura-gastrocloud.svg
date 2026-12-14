@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+  <title id="title">Arquitectura de GastroCloud</title>
+  <desc id="desc">Navegador, aplicación web Node.js con Express y base de datos PostgreSQL.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M1 1 L11 6 L1 11 Z" fill="#3973a8"/></marker>
+    <style>
+      text{font-family:Arial,Helvetica,sans-serif;fill:#17324f}.title{font-size:36px;font-weight:700}.sub{font-size:19px;fill:#58718b}.head{font-size:23px;font-weight:700;fill:#fff}.label{font-size:19px;font-weight:700}.body{font-size:17px}.small{font-size:15px;fill:#526b84}.card{fill:#f3f7fb;stroke:#9bb2c9;stroke-width:2}.blue{fill:#e8f2fc;stroke:#3973a8;stroke-width:2}.dark{fill:#123b62}.arrow{stroke:#3973a8;stroke-width:3;fill:none;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect width="1600" height="900" fill="#fff"/>
+  <text x="70" y="78" class="title">Arquitectura de GastroCloud</text>
+  <text x="70" y="115" class="sub">Aplicación web multicapa con separación de datos por empresa</text>
+
+  <rect x="65" y="190" width="300" height="500" rx="22" class="card"/>
+  <rect x="65" y="190" width="300" height="72" rx="22" class="dark"/>
+  <text x="215" y="236" text-anchor="middle" class="head">Navegador</text>
+  <text x="95" y="315" class="label">Usuarios</text>
+  <text x="95" y="352" class="body">Administrador · gerente</text>
+  <text x="95" y="382" class="body">Empleado · contador</text>
+  <line x1="95" y1="414" x2="335" y2="414" stroke="#c7d5e3" stroke-width="2"/>
+  <text x="95" y="455" class="label">Interfaz web</text>
+  <text x="95" y="492" class="body">Vistas EJS</text>
+  <text x="95" y="522" class="body">HTML · CSS · JavaScript</text>
+  <text x="95" y="577" class="small">Solicitudes y respuestas</text>
+  <text x="95" y="602" class="small">por HTTPS</text>
+
+  <rect x="430" y="160" width="700" height="600" rx="24" fill="#f8fbfe" stroke="#3973a8" stroke-width="3"/>
+  <rect x="430" y="160" width="700" height="76" rx="24" class="dark"/>
+  <text x="780" y="208" text-anchor="middle" class="head">Aplicación web · Node.js + TypeScript + Express</text>
+  <rect x="475" y="270" width="285" height="110" rx="15" class="blue"/>
+  <text x="617" y="310" text-anchor="middle" class="label">Rutas y middlewares</text>
+  <text x="617" y="342" text-anchor="middle" class="body">Sesión · autenticación</text>
+  <text x="617" y="367" text-anchor="middle" class="body">Permisos · validación</text>
+  <rect x="800" y="270" width="285" height="110" rx="15" class="blue"/>
+  <text x="942" y="310" text-anchor="middle" class="label">Controladores</text>
+  <text x="942" y="344" text-anchor="middle" class="body">Reciben solicitudes</text>
+  <text x="942" y="369" text-anchor="middle" class="body">y preparan respuestas</text>
+  <rect x="475" y="420" width="610" height="145" rx="15" class="card"/>
+  <text x="780" y="460" text-anchor="middle" class="label">Servicios de negocio</text>
+  <text x="780" y="498" text-anchor="middle" class="body">Ventas · compras · stock · catálogo · seguridad</text>
+  <text x="780" y="530" text-anchor="middle" class="body">Reportes · soporte · backups · estados de compra</text>
+  <rect x="475" y="605" width="610" height="105" rx="15" class="blue"/>
+  <text x="780" y="646" text-anchor="middle" class="label">Repositorios y Sequelize ORM</text>
+  <text x="780" y="680" text-anchor="middle" class="body">Consultas y transacciones con alcance de empresa</text>
+  <path d="M760 325 H800" class="arrow"/><path d="M942 380 V402 H780 V420" class="arrow"/><path d="M780 565 V605" class="arrow"/>
+
+  <rect x="1195" y="245" width="340" height="420" rx="22" class="card"/>
+  <rect x="1195" y="245" width="340" height="75" rx="22" class="dark"/>
+  <text x="1365" y="293" text-anchor="middle" class="head">PostgreSQL</text>
+  <text x="1230" y="370" class="label">Datos persistentes</text>
+  <text x="1230" y="408" class="body">Empresas · usuarios · roles</text>
+  <text x="1230" y="442" class="body">Productos · proveedores · stock</text>
+  <text x="1230" y="476" class="body">Compras · ventas · recetas</text>
+  <text x="1230" y="510" class="body">Auditoría · backups</text>
+  <line x1="1230" y1="540" x2="1500" y2="540" stroke="#c7d5e3" stroke-width="2"/>
+  <text x="1230" y="580" class="small">Las sesiones también se guardan</text>
+  <text x="1230" y="604" class="small">en la base de datos.</text>
+
+  <path d="M365 430 H425" class="arrow"/><text x="395" y="410" text-anchor="middle" class="small">HTTPS</text>
+  <path d="M1085 655 H1150 V455 H1190" class="arrow"/><text x="1137" y="634" text-anchor="middle" class="small">SQL</text>
+  <rect x="65" y="755" width="1470" height="85" rx="16" fill="#eef4fa"/>
+  <text x="800" y="790" text-anchor="middle" class="label">Alcance de datos</text>
+  <text x="800" y="820" text-anchor="middle" class="body">Cada operación se valida con la empresa de la sesión; el stock además se controla por sucursal.</text>
+</svg>

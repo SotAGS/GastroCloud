@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="920" viewBox="0 0 1600 920" role="img" aria-labelledby="title desc">
+  <title id="title">Auditoría, soporte y backups por empresa</title>
+  <desc id="desc">Registros de ingreso y egreso, actividad de soporte de solo lectura y copias de datos operativos aisladas por empresa.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M1 1 L11 6 L1 11 Z" fill="#3973a8"/></marker>
+    <style>text{font-family:Arial,Helvetica,sans-serif;fill:#17324f}.title{font-size:34px;font-weight:700}.sub{font-size:18px;fill:#58718b}.head{font-size:21px;font-weight:700}.body{font-size:17px}.small{font-size:15px;fill:#526b84}.box{fill:#f3f7fb;stroke:#9bb2c9;stroke-width:2}.blue{fill:#e8f2fc;stroke:#3973a8;stroke-width:2}.green{fill:#e8f6ef;stroke:#3b9871;stroke-width:2}.arrow{stroke:#3973a8;stroke-width:3;fill:none;marker-end:url(#arrow)}</style>
+  </defs>
+  <rect width="1600" height="920" fill="#fff"/>
+  <text x="60" y="72" class="title">Auditoría, soporte y backups por empresa</text>
+  <text x="60" y="108" class="sub">Los registros y las acciones de recuperación conservan el alcance de la empresa</text>
+  <rect x="60" y="165" width="1480" height="690" rx="24" fill="#f9fbfd" stroke="#3973a8" stroke-width="3"/>
+  <rect x="60" y="165" width="1480" height="72" rx="24" fill="#123b62"/><text x="800" y="211" text-anchor="middle" style="font:700 24px Arial;fill:#fff">Límite de datos: companyId de la empresa activa</text>
+  <rect x="105" y="285" width="410" height="275" rx="18" class="box"/>
+  <text x="310" y="330" text-anchor="middle" class="head">Auditoría de accesos</text>
+  <text x="140" y="380" class="body">Inicio de sesión → INGRESO</text>
+  <text x="140" y="418" class="body">Cierre de sesión → EGRESO</text>
+  <text x="140" y="456" class="body">Guarda usuario, empresa, sucursal</text>
+  <text x="140" y="484" class="body">y fecha del evento.</text>
+  <rect x="595" y="285" width="410" height="275" rx="18" class="box"/>
+  <text x="800" y="330" text-anchor="middle" class="head">Actividad de soporte</text>
+  <text x="630" y="380" class="body">Registra consultas e intentos</text>
+  <text x="630" y="410" class="body">de soporte sobre la empresa.</text>
+  <text x="630" y="456" class="body">Acceso de soporte: solo lectura.</text>
+  <text x="630" y="494" class="small">No puede crear, borrar ni recuperar</text>
+  <text x="630" y="519" class="small">backups de la empresa consultada.</text>
+  <rect x="1085" y="285" width="410" height="275" rx="18" class="box"/>
+  <text x="1290" y="330" text-anchor="middle" class="head">Gestión de backups</text>
+  <text x="1120" y="380" class="body">ADMIN y GERENTE pueden:</text>
+  <text x="1120" y="418" class="body">Crear · borrar datos · recuperar</text>
+  <text x="1120" y="456" class="body">Solo incluye datos operativos</text>
+  <text x="1120" y="484" class="body">de su propia empresa.</text>
+  <path d="M515 420 H585" class="arrow"/><path d="M1005 420 H1075" class="arrow"/>
+  <rect x="105" y="630" width="1390" height="165" rx="18" class="blue"/>
+  <text x="800" y="674" text-anchor="middle" class="head">Datos incluidos en el backup</text>
+  <text x="800" y="716" text-anchor="middle" class="body">Catálogo · proveedores · stock · movimientos · compras · ventas · recetas</text>
+  <line x1="225" y1="743" x2="1375" y2="743" stroke="#b6cbe0" stroke-width="2"/>
+  <text x="800" y="776" text-anchor="middle" class="small">Se conservan la empresa, las cuentas de usuario y los roles; los datos de otras empresas quedan fuera.</text>
+  <path d="M1290 560 V610 H1290 V620" class="arrow"/>
+</svg>
