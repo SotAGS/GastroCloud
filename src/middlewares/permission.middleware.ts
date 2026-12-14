@@ -3,6 +3,24 @@ import { SecurityService } from '../services/security.service';
 
 const securityService = new SecurityService();
 
+const permissionLabel = (permission: string): string => ({
+  'ventas:view': 'consultar ventas',
+  'ventas:create': 'registrar ventas',
+  'compras:view': 'consultar compras y proveedores',
+  'compras:create': 'registrar compras',
+  'compras:update-status': 'recibir o cerrar compras',
+  'stock:view': 'consultar el stock',
+  'catalog:read': 'consultar el catálogo y los proveedores',
+  'catalog:manage-products': 'crear o editar productos',
+  'catalog:manage-categories': 'gestionar categorías',
+  'catalog:manage-suppliers': 'gestionar proveedores',
+  'reportes:view': 'consultar reportes',
+  'seguridad:view': 'consultar usuarios y roles',
+  'seguridad:manage-users': 'gestionar usuarios',
+  'seguridad:manage-roles': 'gestionar roles',
+  'seguridad:manage-permissions': 'cambiar permisos',
+}[permission] ?? 'consultar esta información');
+
 export const loadNavigationPermissions = (req: Request, res: Response, next: NextFunction): void => {
   const user = req.session.user;
   res.locals.canNavigate = (permission: string): boolean =>
@@ -39,7 +57,7 @@ export const requirePermission = (permission: string) => {
     if (!hasPermission) {
       res.status(403).render('partials/error-page', {
         user: req.session.user ?? null,
-        message: `No tienes el permiso requerido: ${permission}`,
+        message: `Tu usuario no tiene permiso para ${permissionLabel(permission)}. Contacta al administrador de tu empresa para solicitar acceso.`,
         details: [],
       });
       return;

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Empresas vinculadas | GastroCloud</title>
+  <link rel="icon" type="image/png" href="/gastrocloud-logo.png" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/app.css" />
+</head>
+<body class="login-body">
+  <main class="container py-4">
+    <section class="panel-card mb-3">
+      <div class="support-brand mb-2"><img class="support-brand-logo" src="/gastrocloud-logo.png" alt="GastroCloud" /><h1 class="mb-0">Empresas vinculadas</h1></div>
+      <p class="text-light-emphasis">Consulta estado, plan y cantidad de empleados por empresa. Los datos personales aparecen solo al abrir “Empleados”.</p>
+      <a class="btn btn-outline-light" href="/soporte">Volver al panel de GastroCloud</a>
+    </section>
+
+    <section class="dashboard-grid mb-3">
+      <article class="stat-card"><h2>Total de empresas</h2><p class="display-6"><%= companies.length %></p></article>
+      <article class="stat-card"><h2>Activas</h2><p class="display-6"><%= companies.filter((company) => company.isActive).length %></p></article>
+      <article class="stat-card"><h2>Premium activas</h2><p class="display-6"><%= companies.filter((company) => company.isActive && company.plan === 'PREMIUM').length %></p></article>
+      <article class="stat-card"><h2>Freemium</h2><p class="display-6"><%= companies.filter((company) => company.plan === 'FREEMIUM').length %></p></article>
+    </section>
+
+    <% if (canManageSupport && financialReport) { %>
+      <section class="panel-card mb-3">
+        <h2 class="section-title">Reporte de suscripciones</h2>
+        <p class="text-light-emphasis">La estimación mensual aplica ARS 1 por cada empresa Premium activa. Es un valor de prueba, no un cobro real.</p>
+        <div class="row g-2 mb-3">
+          <div class="col-md-6"><article class="stat-card"><h3>Ingreso mensual estimado</h3><p class="display-6"><%= new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(financialReport.estimatedMonthlyAmount) %></p><small><%= financialReport.activePremiumCount %> Premium activas × ARS 1</small></article></div>
+          <div class="col-md-6"><article class="stat-card"><h3>Pagos de prueba aprobados</h3><p class="display-6"><%= new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(financialReport.testPaymentAmount) %></p><small><%= financialReport.testPaymentCount %> pagos dentro del rango elegido</small></article></div>
+        </div>
+        <form method="get" action="/soporte/empresas" class="row g-2 align-items-end mb-3">
+          <div class="col-md-4"><label for="from" class="form-label">Desde</label><input id="from" class="form-control" type="date" name="from" value="<%= dateRange.from %>" /></div>
+          <div class="col-md-4"><label for="to" class="form-label">Hasta</label><input id="to" class="form-control" type="date" name="to" value="<%= dateRange.to %>" /></div>
+          <div class="col-md-2"><button class="btn btn-light w-100">Filtrar pagos</button></div>
+          <div class="col-md-2"><a class="btn btn-outline-light w-100" href="/soporte/empresas">Limpiar</a></div>
+        </form>
+        <% if (dateRange.error) { %><div class="alert alert-warning"><%= dateRange.error %></div><% } %>
+        <% const maxTestPayments = Math.max(1, ...financialReport.rows.map((company) => company.testPaymentCount)); %>
+        <div class="mb-3" role="img" aria-label="Gráfico de pagos de prueba aprobados por empresa">
+          <h3 class="h5">Pagos aprobados por empresa</h3>
+          <% financialReport.rows.slice(0, 12).forEach((company) => { const width = Math.max(company.testPaymentCount ? 3 : 0, Math.round(company.testPaymentCount / maxTestPayments * 100)); %>
+            <div class="d-flex align-items-center gap-2 mb-2"><span class="text-truncate" style="width: 180px"><%= company.name %></span><div class="progress flex-grow-1" style="height: 1rem"><div class="progress-bar bg-info" style="width: <%= width %>%" aria-label="<%= company.testPaymentCount %> pagos"></div></div><strong><%= company.testPaymentCount %></strong></div>
+          <% }) %>
+          <% if (!financialReport.rows.length) { %><p class="text-light-emphasis">Todavía no hay empresas para mostrar.</p><% } %>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-dark table-hover align-middle">
+            <thead><tr><th>Empresa</th><th>Estado</th><th>Plan</th><th>Empleados activos</th><th>Pagos aprobados</th><th>Importe de prueba</th></tr></thead>
+            <tbody>
+              <% financialReport.rows.forEach((company) => { %>
+                <tr><td><%= company.name %></td><td><%= company.isActive ? 'Activa' : 'Suspendida' %></td><td><%= company.plan === 'PREMIUM' ? 'Premium' : 'Freemium' %></td><td><%= company.activeEmployees %></td><td><%= company.testPaymentCount %></td><td><%= new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(company.testPaymentAmount) %></td></tr>
+              <% }) %>
+              <% if (!financialReport.rows.length) { %><tr><td colspan="6">No hay empresas vinculadas todavía.</td></tr><% } %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    <% } %>
+
+    <section class="panel-card">
+      <h2 class="section-title">Empresas</h2>
+      <div class="table-responsive">
+        <table class="table table-dark table-hover align-middle">
+          <thead><tr><th>Empresa</th><th>Estado</th><th>Plan</th><th>Empleados activos</th><th>Empleados suspendidos</th><th>Acciones</th></tr></thead>
+          <tbody>
+            <% companies.forEach((company) => { %>
+              <tr>
+                <td><strong><%= company.name %></strong></td>
+                <td><span class="status-pill"><%= company.isActive ? 'Activa' : 'Suspendida' %></span></td>
+                <td><%= company.plan === 'PREMIUM' ? 'Premium' : 'Freemium' %><% if (company.plan === 'PREMIUM' && company.premiumExpiresAt) { %><small class="d-block text-light-emphasis">Hasta <%= new Date(company.premiumExpiresAt).toLocaleDateString('es-AR') %></small><% } %></td>
+                <td><%= company.activeEmployees %></td><td><%= company.suspendedEmployees %></td>
+                <td><div class="d-flex gap-2 flex-wrap"><a class="btn btn-sm btn-outline-light" href="/soporte/empresas/<%= company.id %>/empleados">Empleados</a><form method="post" action="/soporte/acceder/<%= company.id %>"><button class="btn btn-sm <%= company.isActive ? 'btn-light' : 'btn-outline-light' %>"><%= company.isActive ? 'Consultar' : 'Consultar empresa' %></button></form></div></td>
+              </tr>
+            <% }) %>
+            <% if (!companies.length) { %><tr><td colspan="6">No hay empresas vinculadas.</td></tr><% } %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

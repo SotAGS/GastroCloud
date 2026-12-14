@@ -7,8 +7,11 @@ import { requireAuth } from '../middlewares/auth.middleware';
 import { Company, Role, SupportAccount, SupportActivity, User } from '../models';
 import { HttpError } from '../utils/http-error.util';
 import { Op } from 'sequelize';
+import { parseDateRange } from '../utils/date-range.util';
+import { SupportCompanyService } from '../services/support-company.service';
 
 const router = Router();
+const supportCompanyService = new SupportCompanyService();
 
 router.use(requireAuth, (req, _res, next) => {
   if (!req.session.support || !req.session.user) {
@@ -55,20 +58,49 @@ router.get('/', async (req, res, next) => {
       res.redirect('/dashboard');
       return;
     }
-    const companies = await Company.findAll({
-      where: { id: { [Op.ne]: support.homeCompanyId }, isSupportOperator: false },
-      order: [['name', 'ASC']],
-    });
+    const companies = await supportCompanyService.listCompanies(support.homeCompanyId);
     const accounts = support.canManageSupport
       ? await SupportAccount.findAll({
           include: [{ model: User, where: { companyId: support.homeCompanyId }, required: true }],
           order: [['userId', 'ASC']],
         })
       : [];
-    res.render('soporte/index', { user: req.session.user, companies, accounts, canManageSupport: support.canManageSupport });
+    res.render('soporte/index', { user: req.session.user, companies, accounts, canManageSupport: support.canManageSupport,
+      companyCounts: { total: companies.length, active: companies.filter((company) => company.isActive).length, premium: companies.filter((company) => company.isActive && company.plan === 'PREMIUM').length, freemium: companies.filter((company) => company.plan === 'FREEMIUM').length },
+      estimatedMonthlyAmount: companies.filter((company) => company.isActive && company.plan === 'PREMIUM').length,
+    });
   } catch (error) {
     next(error);
   }
+});
+
+router.get('/empresas', async (req, res, next) => {
+  try {
+    const support = req.session.support!;
+    if (support.targetCompanyId) { res.redirect('/dashboard'); return; }
+    const dateRange = parseDateRange(req.query.from, req.query.to);
+    const companies = await supportCompanyService.listCompanies(support.homeCompanyId);
+    const financialReport = support.canManageSupport
+      ? await supportCompanyService.getRevenueReport(support.homeCompanyId, dateRange)
+      : null;
+    res.render('soporte/empresas', {
+      user: req.session.user,
+      companies,
+      canManageSupport: support.canManageSupport,
+      financialReport,
+      dateRange,
+    });
+  } catch (error) { next(error); }
+});
+
+router.get('/empresas/:companyId/empleados', param('companyId').isUUID(), async (req, res, next) => {
+  try {
+    if (!validationResult(req).isEmpty()) throw new HttpError(400, 'Empresa inválida.');
+    const support = req.session.support!;
+    if (support.targetCompanyId) { res.redirect('/dashboard'); return; }
+    const result = await supportCompanyService.listEmployees(support.homeCompanyId, String(req.params?.companyId));
+    res.render('soporte/empleados', { user: req.session.user, ...result });
+  } catch (error) { next(error); }
 });
 
 router.post('/acceder/:companyId', param('companyId').isUUID(), async (req, res, next) => {
