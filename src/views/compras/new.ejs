@@ -2,9 +2,20 @@
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[character]));
-const productOptions = (products || []).map((product) =>
-  `<option value="${escapeHtml(product.id)}" data-unit="${escapeHtml(formatProductUnit(product.unit))}" data-supplier-name="${escapeHtml(product.supplier?.businessName || '')}">${product.productType === 'RAW_MATERIAL' ? 'Materia prima' : 'Producto'} — ${escapeHtml(product.sku ? `${product.sku} - ` : '')}${escapeHtml(product.name)} · ${escapeHtml(product.supplier?.businessName || 'Proveedor pendiente')}</option>`
-).join('');
+const stockFor = (product) => product.stocks?.[0];
+const scarcityFor = (product) => {
+  const stock = stockFor(product);
+  const current = Number(stock?.currentQuantity ?? 0);
+  const minimum = Number(stock?.minimumQuantity ?? 0);
+  return minimum > 0 ? current / minimum : (current <= 0 ? 0 : Number.POSITIVE_INFINITY);
+};
+const sortedProducts = [...(products || [])].sort((left, right) => scarcityFor(left) - scarcityFor(right) || left.name.localeCompare(right.name, 'es'));
+const productOptions = sortedProducts.map((product) => {
+  const stock = stockFor(product);
+  const current = Number(stock?.currentQuantity ?? 0);
+  const minimum = Number(stock?.minimumQuantity ?? 0);
+  return `<option value="${escapeHtml(product.id)}" data-unit="${escapeHtml(formatProductUnit(product.unit))}" data-supplier-name="${escapeHtml(product.supplier?.businessName || '')}">${product.productType === 'RAW_MATERIAL' ? 'Materia prima' : 'Producto'} — ${escapeHtml(product.sku ? `${product.sku} - ` : '')}${escapeHtml(product.name)} · ${escapeHtml(product.supplier?.businessName || 'Proveedor pendiente')} · stock ${escapeHtml(formatProductQuantity(current, product.unit))}, mínimo ${escapeHtml(formatProductQuantity(minimum, product.unit))}</option>`;
+}).join('');
 const today = new Date().toISOString().slice(0, 10);
 %>
 <%- include('../layouts/app-shell', {
@@ -33,6 +44,7 @@ const today = new Date().toISOString().slice(0, 10);
                 <div class="row g-2 align-items-end mb-3 purchase-line">
                   <div class="col-md-6">
                     <label class="form-label">Producto y proveedor</label>
+                    <input class="form-control mb-2" type="search" data-product-search placeholder="Buscar por nombre o código" aria-label="Buscar producto de compra" />
                     <select class="form-select" name="details[0][productId]" required>
                       <option value="">Seleccionar producto</option>${productOptions}
                     </select>
@@ -52,6 +64,7 @@ const today = new Date().toISOString().slice(0, 10);
                 <div class="row g-2 align-items-end mb-3 purchase-line">
                   <div class="col-md-6">
                     <label class="form-label">Producto y proveedor</label>
+                    <input class="form-control mb-2" type="search" data-product-search placeholder="Buscar por nombre o código" aria-label="Buscar producto de compra" />
                     <select class="form-select" name="details[__INDEX__][productId]">
                       <option value="">Seleccionar producto</option>${productOptions}
                     </select>
@@ -98,6 +111,25 @@ const today = new Date().toISOString().slice(0, 10);
                     updateSummary();
                   }
                 });
+                lines.addEventListener('input', function (event) {
+                  if (event.target.matches('[data-product-search]')) {
+                    var search = normalize(event.target.value);
+                    var select = event.target.closest('.purchase-line').querySelector('select[name$="[productId]"]');
+                    if (!select._allProductOptions) select._allProductOptions = Array.from(select.options).filter(function (option) { return option.value; }).map(function (option) { return option.cloneNode(true); });
+                    var selectedId = select.value;
+                    var matching = select._allProductOptions.filter(function (option) { return normalize(option.textContent).includes(search); });
+                    select.replaceChildren(new Option('Seleccionar producto', ''));
+                    matching.forEach(function (option) { select.add(option.cloneNode(true)); });
+                    if (matching.some(function (option) { return option.value === selectedId; })) select.value = selectedId;
+                    else if (selectedId) {
+                      select.value = '';
+                      select.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                  }
+                });
+                function normalize(value) {
+                  return String(value || '').trim().toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                }
                 function updateSummary() {
                   var groups = new Map();
                   lines.querySelectorAll('select[name$="[productId]"]').forEach(function (select) {

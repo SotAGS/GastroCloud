@@ -26,6 +26,7 @@ const productOptions = (products || []).map((product) => {
                 <div class="row g-2 align-items-end mb-3 sale-line">
                   <div class="col-md-5">
                     <label class="form-label">Producto</label>
+                    <input class="form-control mb-2" type="search" data-product-search placeholder="Buscar producto por nombre" aria-label="Buscar producto para vender" />
                     <select class="form-select" name="details[0][productId]" required>
                       <option value="">Seleccionar producto</option>
                       ${productOptions}
@@ -46,6 +47,7 @@ const productOptions = (products || []).map((product) => {
                 <div class="row g-2 align-items-end mb-3 sale-line">
                   <div class="col-md-5">
                     <label class="form-label">Producto</label>
+                    <input class="form-control mb-2" type="search" data-product-search placeholder="Buscar producto por nombre" aria-label="Buscar producto para vender" />
                     <select class="form-select" name="details[__INDEX__][productId]">
                       <option value="">Seleccionar producto</option>
                       ${productOptions}
@@ -89,6 +91,25 @@ const productOptions = (products || []).map((product) => {
                     line.querySelectorAll('[data-sale-unit]').forEach(function (label) { label.textContent = option.dataset.unit || 'unidad'; });
                   }
                 });
+                lines.addEventListener('input', function (event) {
+                  if (event.target.matches('[data-product-search]')) {
+                    var search = normalize(event.target.value);
+                    var select = event.target.closest('.sale-line').querySelector('select[name$="[productId]"]');
+                    if (!select._allProductOptions) select._allProductOptions = Array.from(select.options).filter(function (option) { return option.value; }).map(function (option) { return option.cloneNode(true); });
+                    var selectedId = select.value;
+                    var matching = select._allProductOptions.filter(function (option) { return normalize(option.textContent).includes(search); });
+                    select.replaceChildren(new Option('Seleccionar producto', ''));
+                    matching.forEach(function (option) { select.add(option.cloneNode(true)); });
+                    if (matching.some(function (option) { return option.value === selectedId; })) select.value = selectedId;
+                    else if (selectedId) {
+                      select.value = '';
+                      select.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                  }
+                });
+                function normalize(value) {
+                  return String(value || '').trim().toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                }
               })();
             </script>
           `

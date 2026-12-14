@@ -11,6 +11,23 @@ const statusLabels = {
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[character]));
+const statusGroups = [
+  { title: 'Pendientes', statuses: ['PENDIENTE'] },
+  { title: 'Parcialmente recibidas', statuses: ['PARCIALMENTE_COMPLETA'] },
+  { title: 'Recibidas completas', statuses: ['COMPLETA', 'RECIBIDA'] },
+  { title: 'Cerradas', statuses: ['CERRADA', 'CERRADA_CON_FALTANTE'] },
+  { title: 'Canceladas', statuses: ['CANCELADA'] },
+];
+const renderPurchaseRows = (rows) => rows.map((purchase) => `
+  <tr>
+    <td>${escapeHtml(purchase.purchaseNumber)}</td>
+    <td>${escapeHtml(purchase.supplier?.businessName || '-')}</td>
+    <td>${escapeHtml(purchase.purchaseDate)}</td>
+    <td><span class="status-pill">${escapeHtml(statusLabels[purchase.status] || purchase.status)}</span></td>
+    <td>$ ${Number(purchase.total).toFixed(2)}</td>
+    <td><a href="/compras/${escapeHtml(purchase.id)}" class="btn btn-sm btn-outline-light">Ver</a></td>
+  </tr>
+`).join('');
 %>
 <%- include('../layouts/app-shell', {
   title: 'Compras',
@@ -28,36 +45,16 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character
         <button class="btn btn-light" type="submit">Filtrar fechas</button>
         <a class="btn btn-outline-light" href="/compras">Limpiar</a>
       </form>
-      <div class="table-responsive">
-        <table class="table table-dark table-hover align-middle">
-          <thead>
-            <tr>
-              <th>Nro</th>
-              <th>Proveedor</th>
-              <th>Fecha</th>
-              <th>Estado</th>
-              <th>Total</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            ${(purchases || [])
-              .map(
-                (purchase) => `
-                <tr>
-                  <td>${escapeHtml(purchase.purchaseNumber)}</td>
-                  <td>${escapeHtml(purchase.supplier?.businessName || '-')}</td>
-                  <td>${purchase.purchaseDate}</td>
-                  <td><span class="status-pill">${statusLabels[purchase.status] || purchase.status}</span></td>
-                  <td>$ ${Number(purchase.total).toFixed(2)}</td>
-                  <td><a href="/compras/${purchase.id}" class="btn btn-sm btn-outline-light">Ver</a></td>
-                </tr>
-              `,
-              )
-              .join('') || '<tr><td colspan="6">No hay compras dentro del rango seleccionado.</td></tr>'}
-          </tbody>
-        </table>
-      </div>
+      ${statusGroups.map((group, index) => {
+        const groupPurchases = (purchases || []).filter((purchase) => group.statuses.includes(purchase.status));
+        return `<details class="purchase-status-group" ${index === 0 && groupPurchases.length ? 'open' : ''}>
+          <summary>${escapeHtml(group.title)} <span class="status-group-count">${groupPurchases.length}</span></summary>
+          ${groupPurchases.length ? `<div class="table-responsive mt-3"><table class="table table-dark table-hover align-middle">
+            <thead><tr><th>Nro</th><th>Proveedor</th><th>Fecha</th><th>Estado</th><th>Total</th><th></th></tr></thead>
+            <tbody>${renderPurchaseRows(groupPurchases)}</tbody>
+          </table></div>` : '<p class="text-light-emphasis mt-3 mb-0">No hay pedidos en este estado.</p>'}
+        </details>`;
+      }).join('')}
     </section>
   `
 }) %>

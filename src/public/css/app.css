@@ -503,6 +503,35 @@ body {
   font-size: 1.25rem;
 }
 
+.purchase-status-group {
+  border: 1px solid rgba(190, 210, 230, 0.24);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-top: 12px;
+  background: rgba(13, 39, 66, 0.32);
+}
+
+.purchase-status-group > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  font-weight: 700;
+  list-style-position: inside;
+}
+
+.status-group-count {
+  display: inline-flex;
+  min-width: 26px;
+  height: 26px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: rgba(122, 177, 224, 0.2);
+  color: #c6e1fa;
+  font-size: 0.85rem;
+}
+
 @media print {
   @page {
     margin: 8mm;

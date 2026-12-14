@@ -19,6 +19,7 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character
   body: `
     <section class="panel-card">
       ${actionError ? `<div class="alert alert-danger" role="alert">${escapeHtml(actionError)}</div>` : ''}
+      <a href="/compras" class="btn btn-outline-light mb-3">Volver a compras</a>
       <h2 class="section-title">Compra ${escapeHtml(purchase.purchaseNumber)}</h2>
       <p>Estado actual: <span class="status-pill">${escapeHtml(statusLabels[purchase.status] || purchase.status)}</span></p>
       <p>Proveedor: ${escapeHtml(purchase.supplier?.businessName || '-')}</p>

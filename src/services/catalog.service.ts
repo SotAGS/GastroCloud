@@ -133,7 +133,10 @@ export class CatalogService {
       Supplier.findAll({ where: { companyId: scope.companyId, isActive: true }, order: [['businessName', 'ASC']] }),
       Product.findAll({
         where: { companyId: scope.companyId, localId: user.localId, isActive: true },
-        include: [{ model: Supplier, where: { companyId: scope.companyId, isActive: true }, required: true }],
+        include: [
+          { model: Supplier, where: { companyId: scope.companyId, isActive: true }, required: true },
+          { association: 'stocks', where: { localId: user.localId }, required: false },
+        ],
         order: [['name', 'ASC']],
       }),
     ]);
