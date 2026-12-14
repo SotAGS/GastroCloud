@@ -18,6 +18,7 @@ interface ProductInput {
   unit: string;
   salePrice: number;
   initialQuantity: number;
+  minimumQuantity?: number;
   currentQuantity?: number;
   productType: ProductType;
   recipeItems?: ProductRecipeInput[];
@@ -241,7 +242,13 @@ export class CatalogService {
       );
       await this.replaceProductRecipe(scope.companyId, product, payload, transaction);
       const stock = await Stock.create(
-        { productId: product.id, localId: local.id, currentQuantity: 0, minimumQuantity: 0, maximumQuantity: null },
+        {
+          productId: product.id,
+          localId: local.id,
+          currentQuantity: 0,
+          minimumQuantity: payload.minimumQuantity ?? 0,
+          maximumQuantity: null,
+        },
         { transaction },
       );
       if (payload.initialQuantity > 0) {
@@ -611,6 +618,12 @@ export class CatalogService {
     if (!Number.isFinite(payload.salePrice) || payload.salePrice < 0) throw new HttpError(400, 'El precio de venta no es válido.');
     if (!Number.isFinite(payload.initialQuantity) || payload.initialQuantity < 0) {
       throw new HttpError(400, 'El stock inicial no puede ser negativo.');
+    }
+    if (
+      payload.minimumQuantity !== undefined &&
+      (!Number.isFinite(payload.minimumQuantity) || payload.minimumQuantity < 0 || Number(payload.minimumQuantity.toFixed(3)) !== payload.minimumQuantity)
+    ) {
+      throw new HttpError(400, 'El stock mínimo debe ser mayor o igual a cero y tener hasta tres decimales.');
     }
     if (
       payload.currentQuantity !== undefined &&

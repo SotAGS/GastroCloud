@@ -27,6 +27,12 @@ export const productValidator = [
     .isFloat({ min: 0 })
     .withMessage('El stock inicial no puede ser negativo.')
     .toFloat(),
+  body('minimumQuantity')
+    .optional({ values: 'falsy' })
+    .isDecimal({ decimal_digits: '0,3' })
+    .isFloat({ min: 0 })
+    .withMessage('El stock mínimo debe ser mayor o igual a cero.')
+    .toFloat(),
   body('currentQuantity')
     .optional({ values: 'falsy' })
     .isDecimal({ decimal_digits: '0,3' })

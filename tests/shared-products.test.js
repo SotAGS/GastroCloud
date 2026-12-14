@@ -41,12 +41,13 @@ test('el producto queda asociado a un proveedor y conserva el stock en la sucurs
     sequelize.transaction = async (callback) => callback({});
     await new CatalogService().createProduct(user, {
       localId: 'branch-b', categoryId: 'category-from-branch-a', supplierId: 'supplier', productType: 'PRODUCT', name: 'Cafe',
-      sku: '123', unit: 'unidad', salePrice: 10, initialQuantity: 0,
+      sku: '123', unit: 'unidad', salePrice: 10, initialQuantity: 0, minimumQuantity: 4,
     });
     assert.equal(productValues.companyId, 'company');
     assert.equal(productValues.categoryId, 'category-from-branch-a');
     assert.equal(productValues.supplierId, 'supplier');
     assert.equal(stockValues.localId, 'branch-b');
+    assert.equal(stockValues.minimumQuantity, 4);
     assert.ok(checks.every((where) => where.companyId === 'company' && where.localId[Op.not] === null));
   } finally {
     [Local.findOne, Category.findOne, Product.findOne, Product.create, Stock.create, Supplier.findOne, ProductRecipeItem.count, sequelize.transaction] = originals;
@@ -77,12 +78,14 @@ test('el formulario permite elegir una categoría de otra sucursal y muestra el 
       category: { name: 'Bebidas' }, stocks: [{ localId: 'branch-b', currentQuantity: 3 }],
       salePrice: 10, unit: 'unidad', isActive: true,
     }],
-    suppliers: [], rawMaterials: [], orderBy: 'codigo',
+    suppliers: [{ id: 'supplier', businessName: 'Distribuidora' }], rawMaterials: [], orderBy: 'codigo',
     formatProductQuantity, formatProductUnit, formatQuantityInput,
     supportMode: false, supportCompanyName: null, isProduction: false, canNavigate: () => true,
   });
   assert.match(html, /Bebidas \(Sucursal A\)/);
   assert.match(html, /3 unidad/);
   assert.match(html, /name="localId" value="branch-b"/);
+  assert.match(html, /name="minimumQuantity"/);
+  assert.match(html, /Stock mínimo para alertar/);
   assert.match(html, /Catálogo de la empresa/);
 });

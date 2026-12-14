@@ -46,6 +46,7 @@ export class CatalogController {
         unit: String(req.body.unit ?? ''),
         salePrice: Number(req.body.salePrice),
         initialQuantity: Number(req.body.initialQuantity ?? 0),
+        minimumQuantity: Number(req.body.minimumQuantity ?? 0),
         productType: String(req.body.productType ?? '') as ProductType,
         recipeItems: getRecipeItems(req.body, true),
       });
