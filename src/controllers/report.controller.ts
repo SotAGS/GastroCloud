@@ -10,7 +10,7 @@ export const REPORT_CARDS = [
   { slug: 'productos-mas-vendidos', title: 'Productos más vendidos', description: 'Identifica los productos con más unidades vendidas.' },
   { slug: 'ventas-recientes', title: 'Ventas del período', description: 'Revisa las últimas ventas registradas.' },
   { slug: 'stock-periodo', title: 'Existencias de la empresa', description: 'Consulta el stock inicial, sus cambios y el stock final.' },
-  { slug: 'stock-bajo', title: 'Stock bajo o en mínimo', description: 'Detecta productos que necesitan reposición.' },
+  { slug: 'stock-bajo', title: 'Estado del stock de insumos', description: 'Distingue insumos con stock correcto, cercano al mínimo o en alerta.' },
   { slug: 'movimientos-stock', title: 'Movimientos de stock', description: 'Consulta entradas, salidas y ajustes.' },
   { slug: 'compras-proveedor', title: 'Compras por proveedor', description: 'Compara pedidos e importes recibidos.' },
   { slug: 'auditoria', title: 'Auditoría de accesos', description: 'Revisa ingresos y egresos de los usuarios.' },

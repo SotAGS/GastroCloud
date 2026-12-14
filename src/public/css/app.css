@@ -185,6 +185,7 @@ body {
 .report-chart-value { color: var(--accent-soft); text-align: right; font-variant-numeric: tabular-nums; }
 
 .report-chart-track {
+  position: relative;
   height: 14px;
   overflow: hidden;
   border-radius: 999px;
@@ -197,6 +198,35 @@ body {
   background: linear-gradient(90deg, #287bdb, #57d3ca);
   box-shadow: 0 0 12px rgba(67, 178, 220, 0.28);
 }
+
+.report-chart-bar-default { background: linear-gradient(90deg, #287bdb, #57d3ca); }
+.report-chart-bar-ok { background: linear-gradient(90deg, #188754, #45cf92); }
+.report-chart-bar-warning { background: linear-gradient(90deg, #c48a12, #f2ce52); }
+.report-chart-bar-critical { background: linear-gradient(90deg, #bd3545, #ff6b76); }
+
+.report-chart-threshold {
+  position: absolute;
+  z-index: 1;
+  top: -3px;
+  height: 20px;
+  border-left: 2px solid #f3f7fb;
+  opacity: 0.9;
+}
+
+.report-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: -4px 0 14px;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+.report-chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.report-legend-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.report-legend-ok { background: #45cf92; }
+.report-legend-warning { background: #f2ce52; }
+.report-legend-critical { background: #ff6b76; }
 
 .report-chart-note { margin: 14px 0 0; color: var(--text-muted); font-size: 0.85rem; }
 

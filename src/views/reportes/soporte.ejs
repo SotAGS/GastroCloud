@@ -20,10 +20,10 @@ const chartMaximum = Math.max(1, ...(chart?.points || []).map((point) => Number(
       </form>
       <section class="report-chart mb-4" aria-label="Gráfico: ${escapeHtml(chart.title)}">
         <h3>${escapeHtml(chart.title)}</h3>
-        <div class="report-chart-list">${chart.points.map((point) => {
+        ${chart.points.length ? '<div class="report-chart-list">' + chart.points.map((point) => {
           const width = Math.max(point.value > 0 ? 3 : 0, Math.min(100, Math.round((point.value / chartMaximum) * 100)));
           return '<div class="report-chart-row"><span class="report-chart-label">' + escapeHtml(point.label) + '</span><div class="report-chart-track"><div class="report-chart-bar" style="width:' + width + '%"></div></div><span class="report-chart-value">' + escapeHtml(point.formattedValue) + '</span></div>';
-        }).join('')}</div>
+        }).join('') + '</div>' : '<p class="report-chart-note">No hay actividad para graficar en este período.</p>'}
       </section>
       <div class="table-responsive">
         <table class="table table-dark table-hover">

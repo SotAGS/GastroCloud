@@ -1,6 +1,7 @@
 import { col, fn, Op, QueryTypes } from 'sequelize';
 import { PurchaseStatus } from '../enums/purchase-status.enum';
 import { SaleStatus } from '../enums/sale-status.enum';
+import { ProductType } from '../enums/product-type.enum';
 import { AuthUser } from '../interfaces/auth-user.interface';
 import { InventoryMovement, Product, Sale, Stock } from '../models';
 import { sequelize } from '../config/database.config';
@@ -14,7 +15,16 @@ export interface ReportTable {
   description: string;
   headers: string[];
   rows: string[][];
-  chart?: { title: string; points: Array<{ label: string; value: number; formattedValue: string }> };
+  chart?: {
+    title: string;
+    points: Array<{
+      label: string;
+      value: number;
+      formattedValue: string;
+      status?: 'ok' | 'warning' | 'critical';
+      thresholdValue?: number;
+    }>;
+  };
 }
 
 export class ReportService {
@@ -113,15 +123,43 @@ export class ReportService {
           }
         }
         const selected = [...products.values()].filter((row) =>
-          reportType !== 'stock-bajo' || row.closingQuantity <= row.minimumQuantity,
+          reportType !== 'stock-bajo' || row.productType === ProductType.RAW_MATERIAL,
         );
+        if (reportType === 'stock-bajo') {
+          const urgency = (row: typeof selected[number]) => {
+            if (row.closingQuantity <= 0 || row.closingQuantity <= row.minimumQuantity) return 0;
+            if (row.minimumQuantity > 0 && row.closingQuantity <= row.minimumQuantity * 1.25) return 1;
+            return 2;
+          };
+          selected.sort((left, right) => urgency(left) - urgency(right) || left.product.localeCompare(right.product, 'es'));
+        }
         return reportType === 'stock-bajo'
           ? {
-              title: 'Stock bajo o en mínimo',
-              description: 'Productos cuyo stock al cierre del período está en el mínimo o por debajo.',
-              headers: ['Producto', 'Disponible al cierre', 'Mínimo'],
-              rows: selected.map((row) => [row.product, quantity(row.closingQuantity, row.unit), quantity(row.minimumQuantity, row.unit)]),
-              chart: { title: 'Stock disponible frente al mínimo', points: selected.slice(0, 15).map((row) => ({ label: row.product, value: row.closingQuantity, formattedValue: `${quantity(row.closingQuantity, row.unit)} · mín. ${quantity(row.minimumQuantity, row.unit)}` })) },
+              title: 'Estado del stock de insumos',
+              description: 'Verde: stock holgado. Amarillo: hasta 25% por encima del mínimo. Rojo: stock en el mínimo o por debajo. Un mínimo igual a cero se considera sin alerta configurada.',
+              headers: ['Insumo', 'Disponible', 'Mínimo', 'Estado'],
+              rows: selected.map((row) => {
+                const status = row.closingQuantity <= 0 || row.closingQuantity <= row.minimumQuantity
+                  ? 'Crítico'
+                  : row.minimumQuantity > 0 && row.closingQuantity <= row.minimumQuantity * 1.25
+                    ? 'Próximo al mínimo'
+                    : 'Correcto';
+                return [row.product, quantity(row.closingQuantity, row.unit), quantity(row.minimumQuantity, row.unit), status];
+              }),
+              chart: {
+                title: 'Nivel de stock y umbral mínimo',
+                points: selected.slice(0, 15).map((row) => ({
+                  label: row.product,
+                  value: row.closingQuantity,
+                  formattedValue: `${quantity(row.closingQuantity, row.unit)} · mín. ${quantity(row.minimumQuantity, row.unit)}`,
+                  status: row.closingQuantity <= 0 || row.closingQuantity <= row.minimumQuantity
+                    ? 'critical' as const
+                    : row.minimumQuantity > 0 && row.closingQuantity <= row.minimumQuantity * 1.25
+                      ? 'warning' as const
+                      : 'ok' as const,
+                  thresholdValue: row.minimumQuantity,
+                })),
+              },
             }
           : {
               title: 'Existencias de la empresa',
@@ -202,9 +240,9 @@ export class ReportService {
     const openingValue = dateRange.startAt ? 'COALESCE(opening.new_quantity, 0)' : '0';
     const closingValue = dateRange.endExclusive ? 'COALESCE(closing.new_quantity, 0)' : 'st.current_quantity';
     const rows = await sequelize.query<{
-      local: string; product: string; unit: string; minimum: string; opening: string; closing: string;
+      local: string; product: string; productType: ProductType; unit: string; minimum: string; opening: string; closing: string;
     }>(
-      `SELECT l.name AS local, p.name AS product, p.unit,
+      `SELECT l.name AS local, p.name AS product, p.product_type AS "productType", p.unit,
               st.minimum_quantity::text AS minimum,
               (${openingValue})::text AS opening,
               (${closingValue})::text AS closing
@@ -231,6 +269,7 @@ export class ReportService {
       return {
         local: row.local,
         product: row.product,
+        productType: row.productType,
         unit: row.unit,
         minimumQuantity: Number(row.minimum),
         openingQuantity,

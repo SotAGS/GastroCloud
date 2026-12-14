@@ -25,19 +25,22 @@ const chartMaximum = Math.max(1, ...(report.chart?.points || []).map((point) => 
         <a class="btn btn-outline-light" href="/reportes/${encodeURIComponent(reportType)}">Limpiar</a>
       </form>
       <p class="text-light-emphasis">Sin fechas seleccionadas se muestran todos los registros disponibles.</p>
-      ${report.chart?.points?.length ? `
+      ${report.chart ? `
         <section class="report-chart mb-4" aria-label="Gráfico: ${escapeHtml(report.chart.title)}">
           <h3>${escapeHtml(report.chart.title)}</h3>
-          <div class="report-chart-list">
-            ${report.chart.points.map((point) => {
-              const width = Math.max(point.value > 0 ? 3 : 0, Math.min(100, Math.round((point.value / chartMaximum) * 100)));
+          ${report.chart.points.some((point) => point.status) ? '<div class="report-chart-legend"><span><i class="report-legend-dot report-legend-ok"></i> Correcto</span><span><i class="report-legend-dot report-legend-warning"></i> Próximo al mínimo</span><span><i class="report-legend-dot report-legend-critical"></i> En alerta</span></div>' : ''}
+          ${report.chart.points.length ? '<div class="report-chart-list">' + report.chart.points.map((point) => {
+              const width = Math.max(point.value > 0 ? 3 : 0, Math.min(100, Math.round((Math.max(0, point.value) / chartMaximum) * 100)));
+              const thresholdWidth = point.thresholdValue && point.thresholdValue > 0
+                ? Math.min(100, Math.round((point.thresholdValue / chartMaximum) * 100))
+                : null;
               return '<div class="report-chart-row">' +
                 '<span class="report-chart-label" title="' + escapeHtml(point.label) + '">' + escapeHtml(point.label) + '</span>' +
-                '<div class="report-chart-track"><div class="report-chart-bar" style="width:' + width + '%"></div></div>' +
+                '<div class="report-chart-track"><div class="report-chart-bar report-chart-bar-' + (point.status || 'default') + '" style="width:' + width + '%"></div>' +
+                  (thresholdWidth === null ? '' : '<span class="report-chart-threshold" style="left:' + thresholdWidth + '%" title="Mínimo"></span>') + '</div>' +
                 '<span class="report-chart-value">' + escapeHtml(point.formattedValue) + '</span>' +
               '</div>';
-            }).join('')}
-          </div>
+            }).join('') + '</div>' : '<p class="report-chart-note">No hay datos para graficar en este período.</p>'}
           ${report.chart.points.length === 15 ? '<p class="report-chart-note">Se muestran hasta 15 elementos en el gráfico. La tabla incluye el detalle completo.</p>' : ''}
         </section>
       ` : ''}
