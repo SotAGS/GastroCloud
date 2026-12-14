@@ -14,6 +14,19 @@ export class ReportExportService {
     const pageWidth = document.page.width;
     const margin = document.page.margins.left;
     const tableWidth = pageWidth - margin - document.page.margins.right;
+    const drawSingleLine = (value: unknown, x: number, y: number, width: number): void => {
+      const text = String(value ?? '—');
+      document.fontSize(8);
+      if (document.widthOfString(text) <= width) {
+        document.text(text, x, y, { width, lineBreak: false });
+        return;
+      }
+      let shortened = text;
+      while (shortened.length > 1 && document.widthOfString(`${shortened}…`) > width) {
+        shortened = shortened.slice(0, -1);
+      }
+      document.text(`${shortened}…`, x, y, { width, lineBreak: false });
+    };
     const drawPageHeading = (continuation = false) => {
       document.font('Helvetica-Bold').fontSize(18).fillColor('#0d3156')
         .text(continuation ? `${report.title} (continuación)` : report.title, margin, 28, { width: tableWidth });
@@ -50,12 +63,12 @@ export class ReportExportService {
           .text('No hay datos para graficar en el período seleccionado.', margin, y, { width: tableWidth });
         y += 24;
       }
-      const labelWidth = 115;
-      const valueWidth = 105;
+      const labelWidth = 135;
+      const valueWidth = 150;
       const barWidth = tableWidth - labelWidth - valueWidth - 16;
       for (const point of points) {
-        document.font('Helvetica').fontSize(8).fillColor('#172b3e')
-          .text(point.label, margin, y + 2, { width: labelWidth - 8, lineBreak: false, ellipsis: true });
+        document.font('Helvetica').fontSize(8).fillColor('#172b3e');
+        drawSingleLine(point.label, margin, y + 2, labelWidth - 8);
         document.roundedRect(margin + labelWidth, y, barWidth, 10, 4).fill('#e4edf6');
         const width = Math.max(point.value > 0 ? 2 : 0, (Math.max(0, point.value) / maxValue) * barWidth);
         const barColor = point.status === 'critical' ? '#dc4d5d'
@@ -66,9 +79,9 @@ export class ReportExportService {
           const thresholdX = margin + labelWidth + Math.min(barWidth, (point.thresholdValue / maxValue) * barWidth);
           document.moveTo(thresholdX, y - 2).lineTo(thresholdX, y + 12).lineWidth(1.5).stroke('#17334e');
         }
-        document.font('Helvetica').fontSize(8).fillColor('#40566d')
-          .text(point.formattedValue, margin + labelWidth + barWidth + 8, y + 2, { width: valueWidth - 8, lineBreak: false, ellipsis: true });
-        y += 13;
+        document.font('Helvetica').fontSize(8).fillColor('#40566d');
+        drawSingleLine(point.formattedValue, margin + labelWidth + barWidth + 8, y + 2, valueWidth - 8);
+        y += 12;
       }
       y += 10;
     }
@@ -87,8 +100,8 @@ export class ReportExportService {
         if (Math.floor(y / 22) % 2 === 0) document.rect(margin, y, tableWidth, 22).fill('#eef3f8');
         let x = margin;
         row.forEach((value, index) => {
-          document.font('Helvetica').fontSize(8).fillColor('#172b3e')
-            .text(String(value ?? '—'), x + 4, y + 6, { width: widths[index] - 8, lineBreak: false, ellipsis: true });
+          document.font('Helvetica').fillColor('#172b3e');
+          drawSingleLine(value, x + 4, y + 6, widths[index] - 8);
           x += widths[index];
         });
         y += 22;
@@ -98,11 +111,17 @@ export class ReportExportService {
     const pages = document.bufferedPageRange();
     for (let index = pages.start; index < pages.start + pages.count; index += 1) {
       document.switchToPage(index);
+      const bottomMargin = document.page.margins.bottom;
+      // Keep the footer inside the physical page so PDFKit cannot create an
+      // extra page while writing it after the page count has been captured.
+      document.page.margins.bottom = 0;
       document.font('Helvetica').fontSize(8).fillColor('#60758a')
-        .text(`GastroCloud · Página ${index + 1} de ${pages.count}`, margin, document.page.height - 23, {
+        .text(`GastroCloud · Página ${index + 1} de ${pages.count}`, margin, document.page.height - 18, {
           width: tableWidth,
           align: 'right',
+          lineBreak: false,
         });
+      document.page.margins.bottom = bottomMargin;
     }
     document.end();
   }
