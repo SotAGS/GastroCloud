@@ -26,28 +26,140 @@
               <span class="status-pill">Premium</span>
             </div>
 
-            <p class="text-light-emphasis mb-4">
-              Este asistente solo puede responder con el contexto del negocio actual y nunca con información de otras empresas, del código de GastroCloud ni de otros sistemas.
+            <p class="text-light-emphasis mb-3">
+              Pregunta sobre stock, ventas, compras, proveedores o productos. El asistente solo usa la información operativa de tu empresa.
             </p>
 
-            <form method="post" action="/ia/chat" class="ai-chat-form">
-              <textarea name="question" class="form-control" rows="4" placeholder="Ejemplo: ¿Qué productos tienen stock bajo?" required><%= question || '' %></textarea>
-              <button type="submit" class="btn btn-light mt-3">Consultar IA</button>
-            </form>
-
-            <% if (error) { %>
-              <div class="alert alert-danger mt-3 mb-0" role="alert"><%= error %></div>
-            <% } %>
-
-            <% if (answer) { %>
-              <div class="ai-response mt-4">
-                <h3 class="h6 text-uppercase text-muted">Respuesta</h3>
-                <p class="mb-0"><%= answer %></p>
+            <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+              <div>
+                <h3 class="h6 mb-1">Conversación</h3>
+                <small class="text-light-emphasis">El historial se guarda en esta pestaña. Puedes borrarlo cuando quieras.</small>
               </div>
-            <% } %>
+              <button id="ai-clear-history" class="btn btn-sm btn-outline-light" type="button">Borrar historial</button>
+            </div>
+            <div id="ai-transcript" class="ai-transcript" aria-live="polite" aria-relevant="additions text">
+              <p id="ai-chat-empty" class="text-light-emphasis mb-0">Todavía no hay mensajes. Escribe una consulta para empezar.</p>
+              <% if (question && answer) { %>
+                <article class="ai-message ai-message-user"><strong>Tú</strong><p><%= question %></p></article>
+                <article class="ai-message ai-message-assistant"><strong>Asistente</strong><p><%= answer %></p></article>
+              <% } %>
+            </div>
+
+            <div id="ai-chat-status" class="alert alert-danger mt-3 mb-0" role="alert" hidden></div>
+
+            <form method="post" action="/ia/chat" class="ai-chat-form mt-3" id="ai-chat-form">
+              <label for="ai-question" class="form-label mb-0">Tu pregunta</label>
+              <textarea id="ai-question" name="question" class="form-control" rows="3" maxlength="2000" placeholder="Ejemplo: ¿Qué insumos están por debajo del mínimo?" required><%= question || '' %></textarea>
+              <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+                <small class="text-light-emphasis">No incluyas contraseñas ni información personal.</small>
+                <button id="ai-send" type="submit" class="btn btn-light">Enviar pregunta</button>
+              </div>
+            </form>
           </div>
         </main>
       </div>
     </div>
+    <script>
+      (() => {
+        const storageKey = <%- JSON.stringify(`gastrocloud-ai-chat:${user?.companyId || 'empresa'}:${user?.id || 'usuario'}`).replace(/</g, '\\u003c') %>;
+        const form = document.getElementById('ai-chat-form');
+        const textarea = document.getElementById('ai-question');
+        const sendButton = document.getElementById('ai-send');
+        const transcript = document.getElementById('ai-transcript');
+        const emptyState = document.getElementById('ai-chat-empty');
+        const status = document.getElementById('ai-chat-status');
+        const clearButton = document.getElementById('ai-clear-history');
+
+        const appendMessage = (role, content) => {
+          const message = document.createElement('article');
+          message.className = `ai-message ai-message-${role}`;
+          const label = document.createElement('strong');
+          label.textContent = role === 'user' ? 'Tú' : 'Asistente';
+          const text = document.createElement('p');
+          text.textContent = content;
+          message.append(label, text);
+          transcript.appendChild(message);
+          emptyState.hidden = true;
+          transcript.scrollTop = transcript.scrollHeight;
+          return message;
+        };
+
+        const readHistory = () => {
+          try {
+            const history = JSON.parse(sessionStorage.getItem(storageKey) || '[]');
+            return Array.isArray(history) ? history.filter((item) => item && ['user', 'assistant'].includes(item.role) && typeof item.content === 'string') : [];
+          } catch { return []; }
+        };
+
+        let history = readHistory();
+        if (history.length) {
+          transcript.querySelectorAll('.ai-message').forEach((message) => message.remove());
+          history.forEach((item) => appendMessage(item.role, item.content));
+        }
+        if (<%- JSON.stringify(Boolean(question && answer)) %>) {
+          const hasServerTurn = history.some((item, index) => item.role === 'user' && item.content === <%- JSON.stringify(question || '').replace(/</g, '\\u003c') %> && history[index + 1]?.role === 'assistant' && history[index + 1]?.content === <%- JSON.stringify(answer || '').replace(/</g, '\\u003c') %>);
+          if (!hasServerTurn) {
+            history.push({ role: 'user', content: <%- JSON.stringify(question || '').replace(/</g, '\\u003c') %> });
+            history.push({ role: 'assistant', content: <%- JSON.stringify(answer || '').replace(/</g, '\\u003c') %> });
+            appendMessage('user', <%- JSON.stringify(question || '').replace(/</g, '\\u003c') %>);
+            appendMessage('assistant', <%- JSON.stringify(answer || '').replace(/</g, '\\u003c') %>);
+          }
+        }
+        try { sessionStorage.setItem(storageKey, JSON.stringify(history.slice(-80))); } catch { /* El chat sigue funcionando sin almacenamiento local. */ }
+
+        clearButton.addEventListener('click', () => {
+          history = [];
+          transcript.querySelectorAll('.ai-message').forEach((message) => message.remove());
+          emptyState.hidden = false;
+          status.hidden = true;
+          try { sessionStorage.removeItem(storageKey); } catch { /* El borrado visual se mantiene. */ }
+          textarea.focus();
+        });
+
+        form.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          const question = textarea.value.trim();
+          if (!question) { textarea.focus(); return; }
+
+          status.hidden = true;
+          appendMessage('user', question);
+          history.push({ role: 'user', content: question });
+          try { sessionStorage.setItem(storageKey, JSON.stringify(history.slice(-80))); } catch { /* Opcional. */ }
+          textarea.value = '';
+          sendButton.disabled = true;
+          sendButton.textContent = 'Consultando…';
+          textarea.disabled = true;
+          const pending = appendMessage('assistant', 'Estoy revisando la información de tu empresa…');
+
+          try {
+            const response = await fetch(form.action, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', Accept: 'application/json' },
+              body: new URLSearchParams({ question }),
+            });
+            const result = await response.json();
+            pending.remove();
+            if (!response.ok || result.error) throw new Error(result.error || 'No se pudo obtener una respuesta.');
+            const answer = String(result.answer || '').trim() || 'No recibí una respuesta con contenido. Intenta reformular la pregunta.';
+            appendMessage('assistant', answer);
+            history.push({ role: 'assistant', content: answer });
+            try { sessionStorage.setItem(storageKey, JSON.stringify(history.slice(-80))); } catch { /* Opcional. */ }
+          } catch (error) {
+            pending.remove();
+            const message = error instanceof Error ? error.message : 'El asistente no pudo responder. Intenta nuevamente.';
+            appendMessage('assistant', message);
+            history.push({ role: 'assistant', content: message });
+            status.textContent = message;
+            status.hidden = false;
+            try { sessionStorage.setItem(storageKey, JSON.stringify(history.slice(-80))); } catch { /* Opcional. */ }
+          } finally {
+            sendButton.disabled = false;
+            sendButton.textContent = 'Enviar pregunta';
+            textarea.disabled = false;
+            textarea.focus();
+          }
+        });
+      })();
+    </script>
   </body>
 </html>
