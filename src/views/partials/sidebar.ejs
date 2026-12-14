@@ -23,10 +23,6 @@
     <% if ((supportMode || user?.subscriptionPlan === 'PREMIUM') && canNavigate('reportes:view')) { %>
       <a href="/reportes">Reportes</a>
     <% } %>
-    <% if (canNavigate('reportes:view')) { %>
-      <a href="/reportes/soporte">Actividad de soporte</a>
-      <a href="/reportes/auditoria">Auditoría de accesos</a>
-    <% } %>
     <% if ((supportMode || user?.subscriptionPlan === 'PREMIUM' || user?.role === 'ADMIN') && canNavigate('seguridad:view')) { %>
       <a href="/seguridad/usuarios">Seguridad y roles</a>
     <% } %>
