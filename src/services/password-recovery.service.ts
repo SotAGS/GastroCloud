@@ -37,20 +37,19 @@ async function activeCompanyFor(user: User, transaction: Transaction): Promise<C
 }
 
 export class PasswordRecoveryService {
-  async request(email: string, recoveryEmail: string): Promise<void> {
+  async request(recoveryEmail: string): Promise<void> {
     const settings = mailSettings();
     const token = crypto.randomBytes(32).toString('hex');
     const now = new Date();
     const recipient = await sequelize.transaction(async (transaction) => {
-      const user = await User.findOne({
-        where: {
-          email: email.trim().toLowerCase(),
-          [Op.and]: [where(fn('lower', col('recovery_email')), recoveryEmail.trim().toLowerCase())],
-        },
+      const users = await User.findAll({
+        where: { [Op.and]: [where(fn('lower', col('recovery_email')), recoveryEmail.trim().toLowerCase())] },
         transaction,
         lock: transaction.LOCK.UPDATE,
       });
-      if (!user?.recoveryEmail || !await activeCompanyFor(user, transaction)) return null;
+      if (users.length !== 1) return null;
+      const user = users[0];
+      if (!user.recoveryEmail || !await activeCompanyFor(user, transaction)) return null;
       if (user.resetRequestedAt && now.getTime() - user.resetRequestedAt.getTime() < REQUEST_INTERVAL_MS) return null;
       user.resetTokenHash = hashToken(token);
       user.resetExpiresAt = new Date(now.getTime() + TOKEN_LIFETIME_MS);

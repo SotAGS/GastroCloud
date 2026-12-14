@@ -13,16 +13,14 @@
       <h1>Recuperar contraseña</h1>
       <% if (error) { %><p role="alert"><%= error %></p><% } %>
       <% if (mode === 'request') { %>
-        <p>Ingresa el correo principal de tu cuenta y el correo de recuperación que registraste. Si ambos coinciden, enviaremos allí un enlace.</p>
+        <p>Ingresa el correo de recuperación registrado en tu cuenta. Si coincide con una única cuenta activa, enviaremos allí un enlace.</p>
         <form method="post" action="/auth/recuperar" class="login-form recovery-form">
-          <label for="email">Correo principal</label>
-          <input id="email" class="form-control" type="email" name="email" maxlength="120" autocomplete="email" required />
           <label for="recoveryEmail">Correo de recuperación</label>
           <input id="recoveryEmail" class="form-control" type="email" name="recoveryEmail" maxlength="120" autocomplete="email" required />
           <button type="submit">Enviar enlace</button>
         </form>
       <% } else if (mode === 'sent') { %>
-        <p>Si los correos coinciden con una cuenta activa, enviaremos allí un enlace de recuperación. Si no llega, revisa el correo no deseado o contacta al administrador.</p>
+        <p>Si el correo coincide con una única cuenta activa, enviaremos allí un enlace de recuperación. Si no llega, revisa el correo no deseado o contacta al administrador.</p>
       <% } else { %>
         <p>El enlace es de un solo uso y vence a los 30 minutos.</p>
         <form method="post" action="/auth/restablecer" class="login-form recovery-form">
