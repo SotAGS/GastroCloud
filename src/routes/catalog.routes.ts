@@ -8,6 +8,8 @@ import {
   activeStateValidator,
   categoryValidator,
   productValidator,
+  rawMaterialValidator,
+  saleProductValidator,
   supplierValidator,
   recipeIngredientValidator,
   recipeIngredientIdValidator,
@@ -21,8 +23,11 @@ const manageCategories = [requireAuth, requirePermission('catalog:manage-categor
 const manageSuppliers = [requireAuth, requirePermission('catalog:manage-suppliers')];
 
 router.get('/productos', ...read, (req, res, next) => controller.products(req, res, next));
-router.post('/productos', ...manageProducts, productValidator, handleValidation, (req: Request, res: Response, next: NextFunction) =>
+router.post('/productos', ...manageProducts, saleProductValidator, handleValidation, (req: Request, res: Response, next: NextFunction) =>
   controller.createProduct(req, res, next),
+);
+router.post('/insumos', ...manageProducts, rawMaterialValidator, handleValidation, (req: Request, res: Response, next: NextFunction) =>
+  controller.createRawMaterial(req, res, next),
 );
 router.put('/productos/:id', ...manageProducts, catalogIdValidator, productValidator, handleValidation, (req: Request, res: Response, next: NextFunction) =>
   controller.updateProduct(req, res, next),

@@ -35,22 +35,30 @@ export class CatalogController {
   }
 
   async createProduct(req: Request, res: Response, next: NextFunction): Promise<void> {
+    await this.createCatalogItem(req, res, next, ProductType.PRODUCT);
+  }
+
+  async createRawMaterial(req: Request, res: Response, next: NextFunction): Promise<void> {
+    await this.createCatalogItem(req, res, next, ProductType.RAW_MATERIAL);
+  }
+
+  private async createCatalogItem(req: Request, res: Response, next: NextFunction, productType: ProductType): Promise<void> {
     try {
       await this.catalogService.createProduct(req.session.user!, {
         localId: String(req.body.localId ?? ''),
-        categoryId: String(req.body.categoryId ?? ''),
+        categoryId: productType === ProductType.RAW_MATERIAL ? '' : String(req.body.categoryId ?? ''),
         supplierId: String(req.body.supplierId ?? ''),
         name: String(req.body.name ?? ''),
         sku: String(req.body.sku ?? ''),
         description: String(req.body.description ?? ''),
         unit: String(req.body.unit ?? ''),
-        salePrice: Number(req.body.salePrice),
+        salePrice: productType === ProductType.RAW_MATERIAL ? 0 : Number(req.body.salePrice),
         initialQuantity: Number(req.body.initialQuantity ?? 0),
         minimumQuantity: Number(req.body.minimumQuantity ?? 0),
-        productType: String(req.body.productType ?? '') as ProductType,
+        productType,
         recipeItems: getRecipeItems(req.body, true),
       });
-      res.redirect('/catalogo/productos');
+      res.redirect(productType === ProductType.RAW_MATERIAL ? '/catalogo/productos#insumos' : '/catalogo/productos');
     } catch (error) {
       next(error);
     }

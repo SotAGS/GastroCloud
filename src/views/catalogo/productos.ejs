@@ -13,7 +13,7 @@ const categoryOptions = (selectedId, activeOnly) => (categories || [])
   .filter((category) => !activeOnly || category.isActive)
   .map((category) => `<option value="${escapeHtml(category.id)}" ${category.id === selectedId ? 'selected' : ''} ${!category.isActive ? 'disabled' : ''}>${escapeHtml(category.name)} (${escapeHtml(category.local?.name || '')})${category.isActive ? '' : ' (inactiva)'}</option>`)
   .join('');
-const activeCategoryOptions = (categories || []).filter((category) => category.isActive)
+const activeCategoryOptions = (categories || []).filter((category) => category.isActive && category.nameNormalized !== 'INSUMOS')
   .map((category) => `<option value="${escapeHtml(category.id)}">${escapeHtml(category.name)} (${escapeHtml(category.local?.name || '')})</option>`)
   .join('');
 const supplierOptions = (selectedId = '') => {
@@ -56,9 +56,15 @@ const sortedProducts = [...(products || [])].sort((left, right) => {
 });
 const activeProducts = sortedProducts.filter((product) => product.isActive);
 const inactiveProducts = sortedProducts.filter((product) => !product.isActive);
-const renderProductTable = (items) => !items.length ? '<p class="text-light-emphasis">No hay productos en esta lista.</p>' : `
+const saleProductsActive = activeProducts.filter((product) => product.productType !== 'RAW_MATERIAL');
+const saleProductsInactive = inactiveProducts.filter((product) => product.productType !== 'RAW_MATERIAL');
+const rawMaterialsActive = activeProducts.filter((product) => product.productType === 'RAW_MATERIAL');
+const rawMaterialsInactive = inactiveProducts.filter((product) => product.productType === 'RAW_MATERIAL');
+const defaultSupplierId = viewSuppliers.length === 1 ? viewSuppliers[0].id : '';
+const hasSaleCategories = (categories || []).some((category) => category.isActive && category.nameNormalized !== 'INSUMOS');
+const renderProductTable = (items, isRawMaterial = false) => !items.length ? '<p class="text-light-emphasis">No hay artículos en esta lista.</p>' : `
   <div class="table-responsive"><table class="table table-dark table-hover align-middle">
-    <thead><tr><th>Código - Producto</th><th>Tipo</th><th>Categoría</th><th>Proveedor</th><th>Precio</th><th>Stock de mi sucursal</th><th>Estado</th><th>Acciones</th></tr></thead>
+    <thead><tr><th>Código - ${isRawMaterial ? 'Insumo' : 'Producto'}</th>${isRawMaterial ? '' : '<th>Categoría</th>'}<th>Proveedor</th>${isRawMaterial ? '' : '<th>Precio</th>'}<th>Stock de mi sucursal</th><th>Estado</th><th>Acciones</th></tr></thead>
     <tbody>${items.map((product) => {
       const stock = (product.stocks || []).find((item) => item.localId === user.localId);
       const id = escapeHtml(product.id);
@@ -67,10 +73,9 @@ const renderProductTable = (items) => !items.length ? '<p class="text-light-emph
       return `
         <tr>
           <td>${escapeHtml(product.sku ? `${product.sku} - ${product.name}` : product.name)}</td>
-          <td>${product.productType === 'RAW_MATERIAL' ? 'Materia prima' : 'Producto para vender'}</td>
-          <td>${escapeHtml(product.category?.name || '—')}</td>
+          ${isRawMaterial ? '' : `<td>${escapeHtml(product.category?.name || '—')}</td>`}
           <td>${escapeHtml(product.supplier?.businessName || 'Proveedor pendiente de asignación')}${product.supplier && !product.supplier.isActive ? ' (inactivo)' : ''}</td>
-          <td>$ ${Number(product.salePrice).toFixed(2)} / ${escapeHtml(unitLabel)}</td>
+          ${isRawMaterial ? '' : `<td>$ ${Number(product.salePrice).toFixed(2)} / ${escapeHtml(unitLabel)}</td>`}
           <td>${formatProductQuantity(stock?.currentQuantity || 0, product.unit)}</td>
           <td><span class="status-pill">${product.isActive ? 'Activo' : 'Dado de baja'}</span></td>
           <td>
@@ -80,11 +85,11 @@ const renderProductTable = (items) => !items.length ? '<p class="text-light-emph
                 <input type="hidden" name="_method" value="PUT" />
                 <input type="hidden" name="localId" value="${escapeHtml(user.localId)}" />
                 <input type="hidden" name="noAdditionalIngredients" value="on" />
-                <div class="col-md-4"><label class="form-label">Categoría</label><select class="form-select" name="categoryId" required>${productCategories}</select></div>
+                ${isRawMaterial ? `<input type="hidden" name="categoryId" value="${escapeHtml(product.categoryId)}" />` : `<div class="col-md-4"><label class="form-label">Categoría</label><select class="form-select" name="categoryId" required>${productCategories}</select></div>`}
                 <div class="col-md-4"><label class="form-label">Proveedor</label><select class="form-select" name="supplierId" required>${supplierOptions(product.supplierId)}</select></div>
                 <div class="col-md-4"><label class="form-label">Nombre</label><input class="form-control" name="name" value="${escapeHtml(product.name)}" maxlength="120" required /></div>
                 <div class="col-md-4"><label class="form-label">Código SKU</label><input class="form-control" name="sku" value="${escapeHtml(product.sku || '')}" maxlength="40" /></div>
-                <div class="col-md-4"><label class="form-label">Tipo</label><select class="form-select" name="productType" required><option value="PRODUCT" ${product.productType !== 'RAW_MATERIAL' ? 'selected' : ''}>Producto para vender</option><option value="RAW_MATERIAL" ${product.productType === 'RAW_MATERIAL' ? 'selected' : ''}>Materia prima</option></select></div>
+                <input type="hidden" name="productType" value="${escapeHtml(product.productType)}" />
                 <div class="col-md-3"><label class="form-label">Unidad de medida</label><select class="form-select product-unit-select" name="unit" required>${unitOptions(product.unit)}</select></div>
                 <div class="col-md-3"><label class="form-label">Precio por <span data-unit-label>${escapeHtml(unitLabel)}</span></label><input class="form-control" type="number" step="0.01" min="0" name="salePrice" value="${Number(product.salePrice).toFixed(2)}" required /></div>
                 <div class="col-md-3"><label class="form-label">Stock actual (<span data-unit-label>${escapeHtml(unitLabel)}</span>)</label><input class="form-control" type="number" step="0.001" min="0" name="currentQuantity" value="${formatQuantityInput(stock?.currentQuantity || 0)}" required /><small class="text-light-emphasis">Peso en kg, volumen en L.</small></div>
@@ -92,7 +97,6 @@ const renderProductTable = (items) => !items.length ? '<p class="text-light-emph
                 <div class="col-12"><button class="btn btn-sm btn-light" type="submit">Guardar</button></div>
               </form>
             </details>
-            <span class="badge text-bg-secondary">${product.productType === 'RAW_MATERIAL' ? 'Materia prima' : 'Producto para vender'}</span>
             ${product.productType !== 'RAW_MATERIAL' ? `<a class="btn btn-sm btn-outline-info mt-2" href="/catalogo/productos/${id}/receta">Configurar materias primas</a>` : ''}
             <div class="d-flex gap-1 mt-2">
               <form method="post" action="/catalogo/productos/${id}/estado"><input type="hidden" name="_method" value="PATCH" /><input type="hidden" name="isActive" value="${product.isActive ? 'false' : 'true'}" /><button class="btn btn-sm btn-outline-warning" type="submit">${product.isActive ? 'Dar de baja' : 'Reactivar'}</button></form>
@@ -115,42 +119,74 @@ const renderProductTable = (items) => !items.length ? '<p class="text-light-emph
           <a class="btn btn-sm btn-outline-light" href="/catalogo/proveedores">Proveedores</a>
         </div>
       </div>
-      <h3 class="section-title h5">Nuevo producto</h3>
-      ${
-        locals.length && categories.some((category) => category.isActive) && viewSuppliers.length
-          ? `
-            <form method="post" action="/catalogo/productos" class="row g-3 mb-4">
-              <div class="col-md-6 col-xl-3"><label class="form-label">Nombre</label><input class="form-control" name="name" maxlength="120" required /></div>
-              <div class="col-md-6 col-xl-3"><label class="form-label">Código SKU</label><input class="form-control" name="sku" maxlength="40" /></div>
-              <div class="col-md-6 col-xl-3"><label class="form-label">Categoría</label><select class="form-select" name="categoryId" id="new-product-category" required><option value="">Seleccionar</option>${activeCategoryOptions}</select></div>
-              <div class="col-md-6 col-xl-3"><label class="form-label">Proveedor</label><select class="form-select" name="supplierId" required>${supplierOptions()}</select></div>
-              <div class="col-md-6 col-xl-3"><label class="form-label">Tipo</label><select class="form-select" name="productType" id="new-product-type" required><option value="PRODUCT">Producto para vender</option><option value="RAW_MATERIAL">Materia prima</option></select></div>
-              <div class="col-md-6 col-xl-3"><label class="form-label">Unidad de medida</label><select class="form-select product-unit-select" name="unit" required>${unitOptions()}</select></div>
-              <div class="col-md-6 col-xl-3"><label class="form-label">Precio por <span data-unit-label>unidad</span></label><input class="form-control" type="number" step="0.01" min="0" name="salePrice" value="0" required /></div>
-              <div class="col-md-6 col-xl-3"><label class="form-label">Sucursal</label><select class="form-select" name="localId" required>${localOptions(user?.localId || locals[0].id)}</select></div>
-              <div class="col-12">
-                <div class="border rounded-3 p-3">
-                  <h4 class="h6 mb-1">Stock inicial y alerta</h4>
-                  <p class="text-light-emphasis small mb-3">El aviso se activa cuando el stock disponible llega al mínimo o queda por debajo.</p>
-                  <div class="row g-3">
-                    <div class="col-md-6"><label class="form-label">Stock inicial (<span data-unit-label>unidad</span>)</label><input class="form-control" type="number" step="0.001" min="0" name="initialQuantity" value="0" /><small class="text-light-emphasis">Peso en kg; volumen en L.</small></div>
-                    <div class="col-md-6"><label class="form-label">Stock mínimo para alertar (<span data-unit-label>unidad</span>)</label><input class="form-control" type="number" step="0.001" min="0" name="minimumQuantity" value="0" /><small class="text-light-emphasis">Deja 0 si solo quieres recibir el aviso cuando se agote.</small></div>
+      <div class="row g-3 mb-4">
+        <div class="col-12">
+          <section class="border rounded-3 p-3 p-lg-4" id="nuevo-producto">
+            <h3 class="section-title h5 mb-1">Nuevo producto</h3>
+            <p class="text-light-emphasis">Carga aquí lo que vendes. Si consume insumos, indica la cantidad usada en cada venta.</p>
+            ${!locals.length || !hasSaleCategories || !viewSuppliers.length
+              ? `<div class="alert alert-info mb-0">${!locals.length ? 'Esta cuenta no tiene una sucursal activa.' : !hasSaleCategories ? 'Para crear productos, primero agrega una categoría para productos de venta.' : 'Para crear productos, primero agrega un proveedor activo.'} ${!hasSaleCategories && locals.length ? '<a href="/catalogo/categorias">Crear categoría</a>' : !viewSuppliers.length && locals.length ? '<a href="/catalogo/proveedores">Crear proveedor</a>' : ''}</div>`
+              : `
+                <form method="post" action="/catalogo/productos" class="row g-3">
+                  <input type="hidden" name="productType" id="new-product-type" value="PRODUCT" />
+                  <div class="col-md-6 col-xl-3"><label class="form-label">Nombre</label><input class="form-control" name="name" maxlength="120" required /></div>
+                  <div class="col-md-6 col-xl-3"><label class="form-label">Código SKU</label><input class="form-control" name="sku" maxlength="40" /></div>
+                  <div class="col-md-6 col-xl-3"><label class="form-label">Categoría</label><select class="form-select" name="categoryId" id="new-product-category" required><option value="">Seleccionar</option>${activeCategoryOptions}</select></div>
+                  <div class="col-md-6 col-xl-3"><label class="form-label">Proveedor</label><select class="form-select" name="supplierId" required>${supplierOptions(defaultSupplierId)}</select></div>
+                  <div class="col-md-6 col-xl-3"><label class="form-label">Unidad de medida</label><select class="form-select product-unit-select" name="unit" required>${unitOptions()}</select></div>
+                  <div class="col-md-6 col-xl-3"><label class="form-label">Precio por <span data-unit-label>unidad</span></label><input class="form-control" type="number" step="0.01" min="0" name="salePrice" value="0" required /></div>
+                  <div class="col-md-6 col-xl-3"><label class="form-label">Sucursal</label><select class="form-select" name="localId" required>${localOptions(user?.localId || locals[0].id)}</select></div>
+                  <div class="col-md-6 col-xl-3"><label class="form-label">Descripción</label><input class="form-control" name="description" maxlength="300" /></div>
+                  <div class="col-12">
+                    <div class="border rounded-3 p-3">
+                      <h4 class="h6 mb-1">Stock inicial y alerta</h4>
+                      <div class="row g-3 mt-0">
+                        <div class="col-md-6"><label class="form-label">Stock inicial (<span data-unit-label>unidad</span>)</label><input class="form-control" type="number" step="0.001" min="0" name="initialQuantity" value="0" /><small class="text-light-emphasis">Peso en kg; volumen en L.</small></div>
+                        <div class="col-md-6"><label class="form-label">Stock mínimo para alertar (<span data-unit-label>unidad</span>)</label><input class="form-control" type="number" step="0.001" min="0" name="minimumQuantity" value="0" /><small class="text-light-emphasis">El aviso aparece al llegar a este valor.</small></div>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
-              <div class="col-md-6"><label class="form-label">Descripción</label><input class="form-control" name="description" maxlength="300" /></div>
-              <div class="col-12" id="new-product-recipe-box">
-                <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="noAdditionalIngredients" id="no-additional-ingredients" /><label class="form-check-label" for="no-additional-ingredients">Este producto no usa materias primas</label><small class="d-block text-light-emphasis ms-4">Marca esta opción para productos únicos, como bebidas envasadas.</small></div>
-                <div id="new-product-recipe-lines" hidden></div>
-                <template id="new-product-recipe-template"><div class="row g-2 align-items-end mb-2 recipe-line"><div class="col-md-6"><label class="form-label">Materia prima</label><select class="form-select" name="recipeItems[__INDEX__][ingredientProductId]" disabled><option value="">Seleccionar materia prima</option>${rawMaterialOptions}</select></div><div class="col-md-3"><label class="form-label">Cantidad por producto vendido (<span data-recipe-unit>unidad</span>)</label><input class="form-control" type="number" name="recipeItems[__INDEX__][quantity]" min="0.001" step="0.001" disabled /><small class="text-light-emphasis">Peso en kg; volumen en L.</small></div><div class="col-md-2"><button class="btn btn-outline-danger remove-recipe-line" type="button">Quitar</button></div></div></template>
-                <div id="new-product-recipe-actions" hidden><button class="btn btn-sm btn-outline-light" id="add-recipe-line" type="button">Agregar materia prima</button></div>
-                ${viewRawMaterials.length ? '' : '<div class="alert alert-info mt-2 mb-0">Primero crea cada ingrediente como <strong>Materia prima</strong>. Después podrás seleccionarlo para este producto.</div>'}
-              </div>
-              <div class="col-12"><button class="btn btn-light" type="submit">Crear producto</button><small class="text-light-emphasis ms-2">El stock inicial se registra como movimiento y el mínimo queda asociado a la alerta.</small></div>
-            </form>
-          `
-          : `<div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2"><span>${!locals.length ? 'Esta cuenta todavía no tiene una sucursal activa.' : !categories.some((category) => category.isActive) ? 'Para crear productos, primero agrega una categoría activa.' : 'Para crear productos, primero agrega un proveedor activo.'}</span>${locals.length && !categories.some((category) => category.isActive) ? '<a class="btn btn-sm btn-primary" href="/catalogo/categorias">Crear categoría</a>' : '<a class="btn btn-sm btn-primary" href="/catalogo/proveedores">Crear proveedor</a>'}</div>`
-      }
+                  <div class="col-12" id="new-product-recipe-box">
+                    <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="noAdditionalIngredients" id="no-additional-ingredients" /><label class="form-check-label" for="no-additional-ingredients">Producto de venta directa (no descuenta insumos)</label><small class="d-block text-light-emphasis ms-4">Marca esta opción para productos únicos, como bebidas envasadas.</small></div>
+                    <div id="new-product-recipe-lines" hidden></div>
+                    <template id="new-product-recipe-template"><div class="row g-2 align-items-end mb-2 recipe-line"><div class="col-md-6"><label class="form-label">Insumo</label><select class="form-select" name="recipeItems[__INDEX__][ingredientProductId]" disabled><option value="">Seleccionar insumo</option>${rawMaterialOptions}</select></div><div class="col-md-3"><label class="form-label">Cantidad usada por producto (<span data-recipe-unit>unidad</span>)</label><input class="form-control" type="number" name="recipeItems[__INDEX__][quantity]" min="0.001" step="0.001" disabled /><small class="text-light-emphasis">Peso en kg; volumen en L.</small></div><div class="col-md-2"><button class="btn btn-outline-danger remove-recipe-line" type="button">Quitar</button></div></div></template>
+                    <div id="new-product-recipe-actions" hidden><button class="btn btn-sm btn-outline-light" id="add-recipe-line" type="button">Agregar otro insumo</button></div>
+                    ${viewRawMaterials.length ? '' : '<div class="alert alert-info mt-2 mb-0">Todavía no hay insumos. Crea uno en el formulario “Nuevo insumo” para armar la receta.</div>'}
+                  </div>
+                  <div class="col-12"><button class="btn btn-light" type="submit">Crear producto</button></div>
+                </form>
+              `}
+          </section>
+        </div>
+        <div class="col-12">
+          <section class="border rounded-3 p-3 p-lg-4" id="nuevo-insumo">
+            <h3 class="section-title h5 mb-1">Nuevo insumo</h3>
+            <p class="text-light-emphasis">Registra materias primas que se compran y se usan para preparar productos. La categoría “Insumos” se asigna automáticamente.</p>
+            ${!locals.length || !viewSuppliers.length
+              ? `<div class="alert alert-info mb-0">${!locals.length ? 'Esta cuenta no tiene una sucursal activa.' : 'Para registrar un insumo, primero agrega un proveedor activo.'} ${!viewSuppliers.length && locals.length ? '<a href="/catalogo/proveedores">Crear proveedor</a>' : ''}</div>`
+              : `
+                <form method="post" action="/catalogo/insumos" class="row g-3">
+                  <div class="col-md-6 col-xl-3"><label class="form-label">Nombre del insumo</label><input class="form-control" name="name" maxlength="120" required /></div>
+                  <div class="col-md-6 col-xl-3"><label class="form-label">Código SKU</label><input class="form-control" name="sku" maxlength="40" /></div>
+                  <div class="col-md-6 col-xl-3"><label class="form-label">Proveedor</label><select class="form-select" name="supplierId" required>${supplierOptions(defaultSupplierId)}</select></div>
+                  <div class="col-md-6 col-xl-3"><label class="form-label">Unidad de medida</label><select class="form-select product-unit-select" name="unit" required>${unitOptions()}</select></div>
+                  <div class="col-md-6 col-xl-3"><label class="form-label">Sucursal</label><select class="form-select" name="localId" required>${localOptions(user?.localId || locals[0].id)}</select></div>
+                  <div class="col-md-6 col-xl-3"><label class="form-label">Descripción</label><input class="form-control" name="description" maxlength="300" /></div>
+                  <div class="col-12">
+                    <div class="border rounded-3 p-3">
+                      <h4 class="h6 mb-1">Stock inicial y alerta</h4>
+                      <div class="row g-3 mt-0">
+                        <div class="col-md-6"><label class="form-label">Stock inicial (<span data-unit-label>unidad</span>)</label><input class="form-control" type="number" step="0.001" min="0" name="initialQuantity" value="0" /><small class="text-light-emphasis">Peso en kg; volumen en L.</small></div>
+                        <div class="col-md-6"><label class="form-label">Stock mínimo para alertar (<span data-unit-label>unidad</span>)</label><input class="form-control" type="number" step="0.001" min="0" name="minimumQuantity" value="0" /><small class="text-light-emphasis">El aviso aparece al llegar a este valor.</small></div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="col-12"><button class="btn btn-light" type="submit">Crear insumo</button></div>
+                </form>
+              `}
+          </section>
+        </div>
+      </div>
       <form method="get" action="/catalogo/productos" class="d-flex align-items-end gap-2 mb-3">
         <label class="form-label mb-0">Ordenar productos por
           <select class="form-select" name="orden">
@@ -161,20 +197,18 @@ const renderProductTable = (items) => !items.length ? '<p class="text-light-emph
         </label>
         <button class="btn btn-outline-light" type="submit">Ordenar</button>
       </form>
-      <h3 class="section-title h5 mt-4">Productos activos</h3>
-      ${renderProductTable(activeProducts)}
-      <h3 class="section-title h5 mt-4">Productos dados de baja</h3>
-      ${renderProductTable(inactiveProducts)}
+      <h3 class="section-title h5 mt-4" id="productos">Productos que se venden</h3>
+      <h4 class="h6 mt-3">Activos</h4>
+      ${renderProductTable(saleProductsActive)}
+      <h4 class="h6 mt-3">Dados de baja</h4>
+      ${renderProductTable(saleProductsInactive)}
+      <h3 class="section-title h5 mt-4" id="insumos">Insumos (materias primas)</h3>
+      <h4 class="h6 mt-3">Activos</h4>
+      ${renderProductTable(rawMaterialsActive, true)}
+      <h4 class="h6 mt-3">Dados de baja</h4>
+      ${renderProductTable(rawMaterialsInactive, true)}
       <script>
         (function () {
-          var type = document.getElementById('new-product-type');
-          if (!type) return;
-          var recipeBox = document.getElementById('new-product-recipe-box');
-          var checkbox = document.getElementById('no-additional-ingredients');
-          var lines = document.getElementById('new-product-recipe-lines');
-          var actions = document.getElementById('new-product-recipe-actions');
-          var template = document.getElementById('new-product-recipe-template');
-          var index = 0;
           function unitLabel(value) { return value === 'peso' ? 'kg' : value === 'volumen' ? 'L' : 'unidad'; }
           document.querySelectorAll('.product-unit-select').forEach(function (select) {
             function updateLabels() {
@@ -185,6 +219,14 @@ const renderProductTable = (items) => !items.length ? '<p class="text-light-emph
             select.addEventListener('change', updateLabels);
             updateLabels();
           });
+          var type = document.getElementById('new-product-type');
+          if (!type) return;
+          var recipeBox = document.getElementById('new-product-recipe-box');
+          var checkbox = document.getElementById('no-additional-ingredients');
+          var lines = document.getElementById('new-product-recipe-lines');
+          var actions = document.getElementById('new-product-recipe-actions');
+          var template = document.getElementById('new-product-recipe-template');
+          var index = 0;
           function refresh() {
             var isProduct = type.value === 'PRODUCT';
             recipeBox.hidden = !isProduct;

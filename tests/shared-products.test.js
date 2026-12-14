@@ -93,6 +93,34 @@ test('el alta guarda las materias primas elegidas para cada producto de venta', 
   }
 });
 
+test('el alta de un insumo asigna la categoría Insumos sin pedirla en el formulario', async () => {
+  const originals = [Local.findOne, Category.findOrCreate, Supplier.findOne, Product.findOne, Product.create, ProductRecipeItem.count, ProductRecipeItem.destroy, Stock.create, sequelize.transaction];
+  try {
+    Local.findOne = async () => ({ id: 'branch-b' });
+    Category.findOrCreate = async (options) => {
+      assert.equal(options.where.nameNormalized, 'INSUMOS');
+      return [{ id: 'automatic-insumos-category', isActive: true, getDataValue: () => null }, true];
+    };
+    Supplier.findOne = async () => ({ id: 'supplier' });
+    Product.findOne = async () => null;
+    let productValues;
+    Product.create = async (values) => { productValues = values; return { id: 'raw-flour' }; };
+    ProductRecipeItem.count = async () => 0;
+    ProductRecipeItem.destroy = async () => 0;
+    Stock.create = async () => ({});
+    sequelize.transaction = async (callback) => callback({});
+
+    await new CatalogService().createProduct(user, {
+      localId: 'branch-b', categoryId: '', supplierId: 'supplier', productType: 'RAW_MATERIAL',
+      name: 'Harina', unit: 'peso', salePrice: 0, initialQuantity: 0, minimumQuantity: 1,
+    });
+    assert.equal(productValues.categoryId, 'automatic-insumos-category');
+    assert.equal(productValues.productType, 'RAW_MATERIAL');
+  } finally {
+    [Local.findOne, Category.findOrCreate, Supplier.findOne, Product.findOne, Product.create, ProductRecipeItem.count, ProductRecipeItem.destroy, Stock.create, sequelize.transaction] = originals;
+  }
+});
+
 test('el formulario envía las materias primas del producto al servicio', async () => {
   const controller = new CatalogController();
   let receivedPayload;
@@ -112,6 +140,21 @@ test('el formulario envía las materias primas del producto al servicio', async 
     { ingredientProductId: 'raw-patty', quantity: 1 },
     { ingredientProductId: 'raw-bread', quantity: 1 },
   ]);
+});
+
+test('el formulario de insumos los crea por separado y no envía categoría', async () => {
+  const controller = new CatalogController();
+  let receivedPayload;
+  controller.catalogService.createProduct = async (_user, payload) => { receivedPayload = payload; };
+  const req = { session: { user }, body: {
+    localId: 'branch-b', supplierId: 'supplier', name: 'Harina', sku: '', unit: 'peso',
+    description: '', initialQuantity: '5', minimumQuantity: '1',
+  } };
+  let redirectTo;
+  await controller.createRawMaterial(req, { redirect: (path) => { redirectTo = path; } }, (error) => { throw error; });
+  assert.equal(redirectTo, '/catalogo/productos#insumos');
+  assert.equal(receivedPayload.productType, 'RAW_MATERIAL');
+  assert.equal(receivedPayload.categoryId, '');
 });
 
 test('la validación acepta productos con receta y exige ingredientes si no es venta directa', async () => {
@@ -167,5 +210,8 @@ test('el formulario permite elegir una categoría de otra sucursal y muestra el 
   assert.match(html, /Stock mínimo para alertar/);
   assert.match(html, /name="noAdditionalIngredients" id="no-additional-ingredients" \/>/);
   assert.match(html, /Harina \(kg · Sucursal B\)/);
+  assert.match(html, /action="\/catalogo\/productos"/);
+  assert.match(html, /action="\/catalogo\/insumos"/);
+  assert.match(html, /Nuevo insumo/);
   assert.match(html, /Catálogo de la empresa/);
 });

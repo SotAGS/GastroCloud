@@ -214,12 +214,15 @@ export class CatalogService {
     const scope = getTenantScope(user);
     this.validateProductInput(payload);
     const local = await this.findLocal(payload.localId, scope.companyId, scope.localId);
-    const category = await Category.findOne({
-      where: { id: payload.categoryId, companyId: scope.companyId, localId: { [Op.not]: null }, isActive: true },
-    });
-    if (!category) throw new HttpError(400, 'La categoría no pertenece a la empresa o está inactiva.');
     return sequelize.transaction(async (transaction) => {
       await this.ensureProductSupplier(payload.supplierId, scope.companyId, transaction);
+      const category = payload.productType === ProductType.RAW_MATERIAL
+        ? await this.ensureRawMaterialCategory(scope.companyId, local.id, transaction)
+        : await Category.findOne({
+            where: { id: payload.categoryId, companyId: scope.companyId, localId: { [Op.not]: null }, isActive: true },
+            transaction,
+          });
+      if (!category) throw new HttpError(400, 'La categoría no pertenece a la empresa o está inactiva.');
       await this.ensureProductNameAvailable(normalizeText(payload.name), scope.companyId, transaction);
       if (payload.sku?.trim()) await this.ensureProductSkuAvailable(payload.sku.trim(), scope.companyId, transaction);
 
@@ -636,6 +639,21 @@ export class CatalogService {
   private async ensureProductSupplier(supplierId: string, companyId: string, transaction?: Transaction): Promise<void> {
     const supplier = await Supplier.findOne({ where: { id: supplierId, companyId, isActive: true }, transaction });
     if (!supplier) throw new HttpError(400, 'Selecciona un proveedor activo de esta empresa.');
+  }
+
+  private async ensureRawMaterialCategory(companyId: string, localId: string, transaction: Transaction): Promise<Category> {
+    const [category] = await Category.findOrCreate({
+      where: { companyId, localId, nameNormalized: 'INSUMOS' },
+      defaults: { companyId, localId, name: 'Insumos', nameNormalized: 'INSUMOS', isActive: true },
+      paranoid: false,
+      transaction,
+    });
+    if (category.getDataValue('deletedAt')) await category.restore({ transaction });
+    if (!category.isActive) {
+      category.isActive = true;
+      await category.save({ transaction });
+    }
+    return category;
   }
 
   private async replaceProductRecipe(companyId: string, product: Product, payload: ProductInput, transaction: Transaction): Promise<void> {

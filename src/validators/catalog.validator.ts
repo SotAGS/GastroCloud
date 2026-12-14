@@ -51,6 +51,35 @@ export const productValidator = [
   }),
 ];
 
+export const rawMaterialValidator = [
+  body('localId').isUUID().withMessage('Sucursal invalida.'),
+  body('supplierId').isUUID().withMessage('Selecciona un proveedor existente.'),
+  body('name').trim().notEmpty().isLength({ max: 120 }).withMessage('El nombre es obligatorio (máximo 120 caracteres).'),
+  body('sku').optional({ values: 'falsy' }).trim().isLength({ max: 40 }),
+  body('description').optional({ values: 'falsy' }).trim().isLength({ max: 300 }),
+  body('unit').isIn(['unidad', 'peso', 'volumen']).withMessage('Selecciona Unidad, Peso o Volumen.'),
+  body('initialQuantity')
+    .optional({ values: 'falsy' })
+    .isDecimal({ decimal_digits: '0,3' })
+    .isFloat({ min: 0 })
+    .withMessage('El stock inicial no puede ser negativo.')
+    .toFloat(),
+  body('minimumQuantity')
+    .optional({ values: 'falsy' })
+    .isDecimal({ decimal_digits: '0,3' })
+    .isFloat({ min: 0 })
+    .withMessage('El stock mínimo debe ser mayor o igual a cero.')
+    .toFloat(),
+];
+
+export const saleProductValidator = [
+  ...productValidator,
+  body('productType').custom((value) => {
+    if (value !== ProductType.PRODUCT) throw new Error('Este formulario solo permite crear productos para vender.');
+    return true;
+  }),
+];
+
 export const recipeIngredientValidator = [
   body('ingredientProductId').isUUID().withMessage('Selecciona una materia prima.'),
   body('quantity').isDecimal({ decimal_digits: '0,3' }).isFloat({ gt: 0 }).withMessage('Indica una cantidad mayor que cero, con hasta tres decimales.').toFloat(),
