@@ -1,7 +1,7 @@
 import bcrypt from 'bcrypt';
 import crypto from 'node:crypto';
 import nodemailer from 'nodemailer';
-import { Op, Transaction } from 'sequelize';
+import { col, fn, Op, Transaction, where } from 'sequelize';
 import { sequelize } from '../config/database.config';
 import { env, isProduction } from '../config/env.config';
 import { Company, Local, User } from '../models';
@@ -37,13 +37,16 @@ async function activeCompanyFor(user: User, transaction: Transaction): Promise<C
 }
 
 export class PasswordRecoveryService {
-  async request(identifier: string): Promise<void> {
+  async request(email: string, recoveryEmail: string): Promise<void> {
     const settings = mailSettings();
     const token = crypto.randomBytes(32).toString('hex');
     const now = new Date();
     const recipient = await sequelize.transaction(async (transaction) => {
       const user = await User.findOne({
-        where: { [Op.or]: [{ username: identifier }, { email: identifier.toLowerCase() }] },
+        where: {
+          email: email.trim().toLowerCase(),
+          [Op.and]: [where(fn('lower', col('recovery_email')), recoveryEmail.trim().toLowerCase())],
+        },
         transaction,
         lock: transaction.LOCK.UPDATE,
       });

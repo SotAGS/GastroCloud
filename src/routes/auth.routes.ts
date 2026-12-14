@@ -33,10 +33,12 @@ router.get('/login', (req, res) => authController.showLogin(req, res));
 router.get('/register', (req, res) => authController.showRegister(req, res));
 router.get('/recuperar', recoveryHeaders, (_req, res) => res.render('auth/recovery', { mode: 'request', error: null, token: '' }));
 router.post('/recuperar', recoveryHeaders, recoveryLimit,
-  body('identifier').trim().isLength({ min: 1, max: 120 }), async (req, res, next) => {
+  body('email').trim().isEmail().normalizeEmail().isLength({ max: 120 }),
+  body('recoveryEmail').trim().isEmail().normalizeEmail().isLength({ max: 120 }),
+  async (req, res, next) => {
     try {
-      if (!validationResult(req).isEmpty()) throw new HttpError(400, 'Ingresa tu usuario o correo principal.');
-      await passwordRecovery.request(String(req.body.identifier));
+      if (!validationResult(req).isEmpty()) throw new HttpError(400, 'Ingresa un correo principal y un correo de recuperación válidos.');
+      await passwordRecovery.request(String(req.body.email), String(req.body.recoveryEmail));
       res.render('auth/recovery', { mode: 'sent', error: null, token: '' });
     } catch (error) {
       next(error);

@@ -50,13 +50,21 @@
       <% if (canManageSupport) { %>
         <section class="panel-card">
           <h2>Cuentas de soporte</h2>
-          <ul><% accounts.forEach((account) => { %><li>
-            <%= account.user.username %><%= account.canManageSupport ? ' (administrador)' : '' %>
-            <form method="post" action="/soporte/cuentas/<%= account.userId %>/recuperacion">
-              <label>Correo de recuperación <input type="email" name="recoveryEmail" maxlength="120" value="<%= account.user.recoveryEmail || '' %>" required /></label>
-              <button class="btn btn-sm btn-outline-light">Guardar</button>
-            </form>
-          </li><% }) %></ul>
+          <% if (accountUpdated) { %><div class="alert alert-success" role="status">Los datos de la cuenta se actualizaron.</div><% } %>
+          <p class="text-light-emphasis">Puedes modificar el nombre, usuario y correos del equipo de GC. La clave es opcional. Esto no cambia los permisos de soporte.</p>
+          <% accounts.forEach((account) => { %>
+            <details class="mb-3">
+              <summary><strong><%= account.user.fullName %></strong> · <%= account.user.username %> <%= account.canManageSupport ? '· Administrador GC' : '· Soporte' %></summary>
+              <form method="post" action="/soporte/cuentas/<%= account.userId %>" class="row g-2 mt-2">
+                <div class="col-md-3"><label class="form-label">Nombre</label><input class="form-control" name="fullName" maxlength="120" value="<%= account.user.fullName %>" required /></div>
+                <div class="col-md-3"><label class="form-label">Usuario</label><input class="form-control" name="username" maxlength="50" value="<%= account.user.username %>" required /></div>
+                <div class="col-md-3"><label class="form-label">Correo principal</label><input class="form-control" type="email" name="email" maxlength="120" value="<%= account.user.email %>" required /></div>
+                <div class="col-md-3"><label class="form-label">Correo de recuperación</label><input class="form-control" type="email" name="recoveryEmail" maxlength="120" value="<%= account.user.recoveryEmail || '' %>" required /></div>
+                <div class="col-md-6"><label class="form-label">Nueva clave (opcional)</label><input class="form-control" type="password" name="password" minlength="12" maxlength="72" autocomplete="new-password" /><small class="text-light-emphasis">Al guardar, se cerrarán las sesiones de esta cuenta y deberá volver a ingresar.</small></div>
+                <div class="col-md-3 d-flex align-items-end"><button class="btn btn-light w-100">Guardar cambios</button></div>
+              </form>
+            </details>
+          <% }) %>
           <form method="post" action="/soporte/cuentas" class="login-form">
             <label>Nombre <input class="form-control" name="fullName" maxlength="120" required /></label>
             <label>Usuario <input class="form-control" name="username" maxlength="50" required /></label>
