@@ -140,11 +140,11 @@ const renderProductTable = (items) => !items.length ? '<p class="text-light-emph
               </div>
               <div class="col-md-6"><label class="form-label">Descripción</label><input class="form-control" name="description" maxlength="300" /></div>
               <div class="col-12" id="new-product-recipe-box">
-                <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="noAdditionalIngredients" id="no-additional-ingredients" checked /><label class="form-check-label" for="no-additional-ingredients">Producto de venta directa (sin materias primas adicionales)</label><small class="d-block text-light-emphasis ms-4">Por ejemplo, bebidas envasadas.</small></div>
+                <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="noAdditionalIngredients" id="no-additional-ingredients" /><label class="form-check-label" for="no-additional-ingredients">Este producto no usa materias primas</label><small class="d-block text-light-emphasis ms-4">Marca esta opción para productos únicos, como bebidas envasadas.</small></div>
                 <div id="new-product-recipe-lines" hidden></div>
                 <template id="new-product-recipe-template"><div class="row g-2 align-items-end mb-2 recipe-line"><div class="col-md-6"><label class="form-label">Materia prima</label><select class="form-select" name="recipeItems[__INDEX__][ingredientProductId]" disabled><option value="">Seleccionar materia prima</option>${rawMaterialOptions}</select></div><div class="col-md-3"><label class="form-label">Cantidad por producto vendido (<span data-recipe-unit>unidad</span>)</label><input class="form-control" type="number" name="recipeItems[__INDEX__][quantity]" min="0.001" step="0.001" disabled /><small class="text-light-emphasis">Peso en kg; volumen en L.</small></div><div class="col-md-2"><button class="btn btn-outline-danger remove-recipe-line" type="button">Quitar</button></div></div></template>
                 <div id="new-product-recipe-actions" hidden><button class="btn btn-sm btn-outline-light" id="add-recipe-line" type="button">Agregar materia prima</button></div>
-                ${viewRawMaterials.length ? '' : '<small class="text-light-emphasis">Todavía no hay materias primas. Crea artículos de tipo “Materia prima” antes de armar una receta.</small>'}
+                ${viewRawMaterials.length ? '' : '<div class="alert alert-info mt-2 mb-0">Primero crea cada ingrediente como <strong>Materia prima</strong>. Después podrás seleccionarlo para este producto.</div>'}
               </div>
               <div class="col-12"><button class="btn btn-light" type="submit">Crear producto</button><small class="text-light-emphasis ms-2">El stock inicial se registra como movimiento y el mínimo queda asociado a la alerta.</small></div>
             </form>
@@ -193,7 +193,10 @@ const renderProductTable = (items) => !items.length ? '<p class="text-light-emph
             actions.hidden = !configure;
             lines.querySelectorAll('select, input').forEach(function (field) { field.disabled = !configure; field.required = configure; });
           }
-          type.addEventListener('change', refresh);
+          type.addEventListener('change', function () {
+            if (type.value === 'PRODUCT' && !checkbox.checked && !lines.querySelector('.recipe-line')) addLine();
+            refresh();
+          });
           checkbox.addEventListener('change', function () {
             if (!checkbox.checked && !lines.querySelector('.recipe-line')) addLine();
             refresh();
@@ -216,7 +219,8 @@ const renderProductTable = (items) => !items.length ? '<p class="text-light-emph
               event.target.closest('.recipe-line').querySelector('[data-recipe-unit]').textContent = unit;
             }
           });
-          refresh();
+          if (type.value === 'PRODUCT' && !checkbox.checked) addLine();
+          else refresh();
         })();
       </script>
     </section>

@@ -2,12 +2,15 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Op } = require('sequelize');
 const { CatalogService } = require('../dist/services/catalog.service.js');
+const { CatalogController } = require('../dist/controllers/catalog.controller.js');
+const { productValidator } = require('../dist/validators/catalog.validator.js');
 const { ProductRepository } = require('../dist/repositories/product.repository.js');
 const { Product, Category, Local, Stock, Supplier, ProductRecipeItem } = require('../dist/models/index.js');
 const { sequelize } = require('../dist/config/database.config.js');
 const { formatProductQuantity, formatProductUnit, formatQuantityInput } = require('../dist/utils/quantity-format.util.js');
 const ejs = require('ejs');
 const path = require('node:path');
+const { validationResult } = require('express-validator');
 
 const user = { id: 'user', companyId: 'company', localId: 'branch-b', role: 'GERENTE' };
 
@@ -54,6 +57,80 @@ test('el producto queda asociado a un proveedor y conserva el stock en la sucurs
   }
 });
 
+test('el alta guarda las materias primas elegidas para cada producto de venta', async () => {
+  const originals = [
+    Local.findOne, Category.findOne, Supplier.findOne, Product.findOne, Product.findAll, Product.create,
+    ProductRecipeItem.count, ProductRecipeItem.destroy, ProductRecipeItem.bulkCreate, Stock.create, sequelize.transaction,
+  ];
+  try {
+    Local.findOne = async () => ({ id: 'branch-b' });
+    Category.findOne = async () => ({ id: 'category' });
+    Supplier.findOne = async () => ({ id: 'supplier' });
+    Product.findOne = async () => null;
+    Product.findAll = async () => [{ id: 'raw-flour' }];
+    Product.create = async () => ({ id: 'finished-product' });
+    ProductRecipeItem.count = async () => 0;
+    ProductRecipeItem.destroy = async () => 0;
+    let recipeRows;
+    ProductRecipeItem.bulkCreate = async (rows) => { recipeRows = rows; };
+    Stock.create = async () => ({});
+    sequelize.transaction = async (callback) => callback({});
+
+    await new CatalogService().createProduct(user, {
+      localId: 'branch-b', categoryId: 'category', supplierId: 'supplier', productType: 'PRODUCT',
+      name: 'Panificado', unit: 'unidad', salePrice: 100, initialQuantity: 0,
+      recipeItems: [{ ingredientProductId: 'raw-flour', quantity: 0.15 }],
+    });
+
+    assert.deepEqual(recipeRows, [{
+      companyId: 'company', productId: 'finished-product', ingredientProductId: 'raw-flour', quantity: 0.15,
+    }]);
+  } finally {
+    [
+      Local.findOne, Category.findOne, Supplier.findOne, Product.findOne, Product.findAll, Product.create,
+      ProductRecipeItem.count, ProductRecipeItem.destroy, ProductRecipeItem.bulkCreate, Stock.create, sequelize.transaction,
+    ] = originals;
+  }
+});
+
+test('el formulario envía las materias primas del producto al servicio', async () => {
+  const controller = new CatalogController();
+  let receivedPayload;
+  controller.catalogService.createProduct = async (_user, payload) => { receivedPayload = payload; };
+  const req = {
+    session: { user },
+    body: {
+      localId: 'branch-b', categoryId: 'category', supplierId: 'supplier', name: 'Hamburguesa', sku: '',
+      unit: 'unidad', salePrice: '500', initialQuantity: '0', minimumQuantity: '0', productType: 'PRODUCT',
+      recipeItems: [{ ingredientProductId: 'raw-patty', quantity: '1' }, { ingredientProductId: 'raw-bread', quantity: '1' }],
+    },
+  };
+  let redirectTo;
+  await controller.createProduct(req, { redirect: (path) => { redirectTo = path; } }, (error) => { throw error; });
+  assert.equal(redirectTo, '/catalogo/productos');
+  assert.deepEqual(receivedPayload.recipeItems, [
+    { ingredientProductId: 'raw-patty', quantity: 1 },
+    { ingredientProductId: 'raw-bread', quantity: 1 },
+  ]);
+});
+
+test('la validación acepta productos con receta y exige ingredientes si no es venta directa', async () => {
+  const request = (body) => ({ body: {
+    localId: '11111111-1111-4111-8111-111111111111',
+    categoryId: '22222222-2222-4222-8222-222222222222',
+    supplierId: '33333333-3333-4333-8333-333333333333',
+    productType: 'PRODUCT', name: 'Hamburguesa', sku: '', unit: 'unidad',
+    salePrice: '500', initialQuantity: '0', minimumQuantity: '0', ...body,
+  } });
+  const validRecipe = request({ recipeItems: [{ ingredientProductId: '44444444-4444-4444-8444-444444444444', quantity: '1' }] });
+  for (const validator of productValidator) await validator.run(validRecipe);
+  assert.equal(validationResult(validRecipe).isEmpty(), true);
+
+  const missingRecipe = request({});
+  for (const validator of productValidator) await validator.run(missingRecipe);
+  assert.match(validationResult(missingRecipe).array().map((error) => error.msg).join(' '), /Agrega al menos una materia prima/);
+});
+
 test('la venta usa productos de la empresa y solo stock de la sucursal de venta', async () => {
   const original = Product.findAll;
   try {
@@ -78,7 +155,8 @@ test('el formulario permite elegir una categoría de otra sucursal y muestra el 
       category: { name: 'Bebidas' }, stocks: [{ localId: 'branch-b', currentQuantity: 3 }],
       salePrice: 10, unit: 'unidad', isActive: true,
     }],
-    suppliers: [{ id: 'supplier', businessName: 'Distribuidora' }], rawMaterials: [], orderBy: 'codigo',
+    suppliers: [{ id: 'supplier', businessName: 'Distribuidora' }],
+    rawMaterials: [{ id: 'raw-flour', name: 'Harina', unit: 'peso', local: { name: 'Sucursal B' } }], orderBy: 'codigo',
     formatProductQuantity, formatProductUnit, formatQuantityInput,
     supportMode: false, supportCompanyName: null, isProduction: false, canNavigate: () => true,
   });
@@ -87,5 +165,7 @@ test('el formulario permite elegir una categoría de otra sucursal y muestra el 
   assert.match(html, /name="localId" value="branch-b"/);
   assert.match(html, /name="minimumQuantity"/);
   assert.match(html, /Stock mínimo para alertar/);
+  assert.match(html, /name="noAdditionalIngredients" id="no-additional-ingredients" \/>/);
+  assert.match(html, /Harina \(kg · Sucursal B\)/);
   assert.match(html, /Catálogo de la empresa/);
 });
