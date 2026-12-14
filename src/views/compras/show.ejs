@@ -10,8 +10,6 @@ const statusLabels = {
 };
 const canReceive = ['PENDIENTE', 'PARCIALMENTE_COMPLETA'].includes(purchase.status);
 const isPartial = purchase.status === 'PARCIALMENTE_COMPLETA';
-const remainingTotal = (purchase.details || []).reduce((sum, detail) =>
-  sum + Math.max(0, Number(detail.quantity) - Number(detail.receivedQuantity || 0)), 0);
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[character]));
@@ -28,7 +26,7 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character
 
       <h4 class="mt-4">Productos y recepción</h4>
       ${canReceive && user?.role === 'ADMIN' ? `
-        <p class="text-light-emphasis">Ingresa cuánto llegó en esta entrega. Las cantidades recibidas se acumulan y solo se suman al stock una vez.</p>
+      <p class="text-light-emphasis">Ingresa cuánto llegó en esta entrega. Peso se ingresa en kg y volumen en L; la pantalla muestra gramos o ml cuando corresponda.</p>
         <form method="post" action="/compras/${purchase.id}/recibir">
           <div class="table-responsive">
             <table class="table table-dark table-hover align-middle">
@@ -38,14 +36,15 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character
                 const received = Number(detail.receivedQuantity || 0);
                 const remaining = Math.max(0, Number((ordered - received).toFixed(3)));
                 const productName = escapeHtml(detail.product?.name || detail.productId);
+                const unit = formatProductUnit(detail.product?.unit);
                 const detailId = escapeHtml(detail.id);
                 return `<tr>
                   <td>${productName}</td>
-                  <td>${formatQuantity(ordered)}</td>
-                  <td>${formatQuantity(received)}</td>
-                  <td>${formatQuantity(remaining)}</td>
-                  <td><input class="form-control" aria-label="Cantidad recibida de ${productName}" type="number" name="receivedQuantities[${detailId}]" value="${formatQuantityInput(remaining)}" min="0" max="${formatQuantityInput(remaining)}" step="0.001" ${remaining === 0 ? 'disabled' : ''} /></td>
-                  <td>$ ${Number(detail.unitCost).toFixed(2)}</td>
+                  <td>${formatProductQuantity(ordered, detail.product?.unit)}</td>
+                  <td>${formatProductQuantity(received, detail.product?.unit)}</td>
+                  <td>${formatProductQuantity(remaining, detail.product?.unit)}</td>
+                  <td><div class="input-group"><input class="form-control" aria-label="Cantidad recibida de ${productName}" type="number" name="receivedQuantities[${detailId}]" value="${formatQuantityInput(remaining)}" min="0" max="${formatQuantityInput(remaining)}" step="0.001" ${remaining === 0 ? 'disabled' : ''} /><span class="input-group-text">${escapeHtml(unit)}</span></div></td>
+                  <td>$ ${Number(detail.unitCost).toFixed(2)} / ${escapeHtml(unit)}</td>
                 </tr>`;
               }).join('')}</tbody>
             </table>
@@ -60,12 +59,13 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character
               const ordered = Number(detail.quantity);
               const received = Number(detail.receivedQuantity || (purchase.status === 'RECIBIDA' ? detail.quantity : 0));
               const remaining = Math.max(0, Number((ordered - received).toFixed(3)));
+              const unit = formatProductUnit(detail.product?.unit);
               return `<tr>
                 <td>${escapeHtml(detail.product?.name || detail.productId)}</td>
-                <td>${formatQuantity(ordered)}</td>
-                <td>${formatQuantity(received)}</td>
-                <td>${formatQuantity(remaining)}</td>
-                <td>$ ${Number(detail.unitCost).toFixed(2)}</td>
+                <td>${formatProductQuantity(ordered, detail.product?.unit)}</td>
+                <td>${formatProductQuantity(received, detail.product?.unit)}</td>
+                <td>${formatProductQuantity(remaining, detail.product?.unit)}</td>
+                <td>$ ${Number(detail.unitCost).toFixed(2)} / ${escapeHtml(unit)}</td>
                 <td>$ ${(received * Number(detail.unitCost)).toFixed(2)}</td>
               </tr>`;
             }).join('')}</tbody>
@@ -76,7 +76,7 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character
       ${isPartial && user?.role === 'ADMIN' ? `
         <div class="d-flex gap-2 mt-3">
           <form method="post" action="/compras/${purchase.id}/cerrar-con-faltante" onsubmit="return confirm('Se cerrará la compra y ya no podrás registrar las cantidades faltantes. ¿Continuar?')">
-            <button class="btn btn-outline-warning" type="submit">Cerrar con faltante (${formatQuantity(remainingTotal)})</button>
+            <button class="btn btn-outline-warning" type="submit">Cerrar con faltante</button>
           </form>
         </div>
       ` : ''}

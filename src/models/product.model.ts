@@ -27,6 +27,7 @@ import { ProductType } from '../enums/product-type.enum';
 })
 export class Product extends Model {
   declare hasRecipe?: boolean;
+  declare canBePermanentlyDeleted?: boolean;
 
   @Column({ type: DataType.UUID, defaultValue: DataType.UUIDV4, primaryKey: true })
   declare id: string;

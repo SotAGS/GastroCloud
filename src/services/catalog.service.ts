@@ -1,4 +1,4 @@
-import { Op, Transaction } from 'sequelize';
+import { Op, QueryTypes, Transaction } from 'sequelize';
 import { sequelize } from '../config/database.config';
 import { InventoryMovementType, InventoryOriginType } from '../enums/inventory-movement.enum';
 import { ProductType } from '../enums/product-type.enum';
@@ -43,7 +43,7 @@ interface SupplierInput {
 export class CatalogService {
   async listProducts(user: AuthUser) {
     const scope = getTenantScope(user);
-    return Product.findAll({
+    const products = await Product.findAll({
       where: {
         companyId: scope.companyId,
         localId: { [Op.not]: null },
@@ -55,6 +55,23 @@ export class CatalogService {
       ],
       order: [['name', 'ASC']],
     });
+    if (!products.length) return products;
+    const deletionEligibility = await sequelize.query<{ id: string; can_delete: boolean }>(
+      `SELECT p.id,
+        NOT (
+          EXISTS (SELECT 1 FROM sale_detail d WHERE d.product_id = p.id)
+          OR EXISTS (SELECT 1 FROM purchase_detail d WHERE d.product_id = p.id)
+          OR EXISTS (SELECT 1 FROM inventory_movement m WHERE m.product_id = p.id)
+          OR EXISTS (SELECT 1 FROM product_recipe_item r WHERE r.company_id = p.company_id AND (r.product_id = p.id OR r.ingredient_product_id = p.id))
+          OR EXISTS (SELECT 1 FROM stock s WHERE s.product_id = p.id AND s.current_quantity <> 0)
+        ) AS can_delete
+      FROM product p
+      WHERE p.company_id = $1 AND p.id = ANY($2::uuid[])`,
+      { bind: [scope.companyId, products.map((product) => product.id)], type: QueryTypes.SELECT },
+    );
+    const canDeleteById = new Map(deletionEligibility.map((row) => [row.id, row.can_delete]));
+    for (const product of products) product.canBePermanentlyDeleted = canDeleteById.get(product.id) ?? false;
+    return products;
   }
 
   async listProductCategories(user: AuthUser) {
@@ -256,11 +273,17 @@ export class CatalogService {
         lock: transaction.LOCK.UPDATE,
       });
       if (!product) throw new HttpError(404, 'Producto no encontrado en la empresa.');
-      if (product.unit !== payload.unit && await ProductRecipeItem.count({
-        where: { companyId: scope.companyId, [Op.or]: [{ productId }, { ingredientProductId: productId }] },
-        transaction,
-      })) {
-        throw new HttpError(409, 'No se puede cambiar la unidad de un producto que participa en una receta.');
+      if (product.unit !== payload.unit) {
+        const [sales, purchases, movements, recipes, nonEmptyStock] = await Promise.all([
+          SaleDetail.count({ where: { productId }, transaction }),
+          PurchaseDetail.count({ where: { productId }, transaction }),
+          InventoryMovement.count({ where: { productId }, transaction }),
+          ProductRecipeItem.count({ where: { companyId: scope.companyId, [Op.or]: [{ productId }, { ingredientProductId: productId }] }, transaction }),
+          Stock.count({ where: { productId, currentQuantity: { [Op.ne]: 0 } }, transaction }),
+        ]);
+        if (sales || purchases || movements || recipes || nonEmptyStock) {
+          throw new HttpError(409, 'No se puede cambiar la unidad porque el producto ya tiene stock o historial.');
+        }
       }
       const category = await Category.findOne({
         where: { id: payload.categoryId, companyId: scope.companyId, localId: { [Op.not]: null }, isActive: true },
@@ -568,6 +591,7 @@ export class CatalogService {
 
   private validateProductInput(payload: ProductInput) {
     if (!payload.name.trim() || !payload.unit.trim()) throw new HttpError(400, 'Nombre y unidad son obligatorios.');
+    if (!['unidad', 'peso', 'volumen'].includes(payload.unit)) throw new HttpError(400, 'Selecciona Unidad, Peso o Volumen.');
     if (!Object.values(ProductType).includes(payload.productType)) throw new HttpError(400, 'Selecciona si es producto o materia prima.');
     if (!Number.isFinite(payload.salePrice) || payload.salePrice < 0) throw new HttpError(400, 'El precio de venta no es válido.');
     if (!Number.isFinite(payload.initialQuantity) || payload.initialQuantity < 0) {

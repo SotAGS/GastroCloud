@@ -18,7 +18,7 @@ export const productValidator = [
   body('name').trim().notEmpty().isLength({ max: 120 }).withMessage('El nombre es obligatorio (máximo 120 caracteres).'),
   body('sku').optional({ values: 'falsy' }).trim().isLength({ max: 40 }),
   body('description').optional({ values: 'falsy' }).trim().isLength({ max: 300 }),
-  body('unit').trim().notEmpty().isLength({ max: 20 }).withMessage('La unidad es obligatoria.'),
+  body('unit').isIn(['unidad', 'peso', 'volumen']).withMessage('Selecciona Unidad, Peso o Volumen.'),
   body('salePrice').isDecimal({ decimal_digits: '0,2' }).isFloat({ min: 0 }).withMessage('Precio invalido.').toFloat(),
   body('initialQuantity')
     .optional({ values: 'falsy' })

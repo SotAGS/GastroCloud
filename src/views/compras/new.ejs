@@ -6,7 +6,7 @@ const supplierOptions = (suppliers || []).map((supplier) =>
   `<option value="${escapeHtml(supplier.id)}">${escapeHtml(supplier.businessName)}</option>`
 ).join('');
 const productOptions = (products || []).map((product) =>
-  `<option value="${escapeHtml(product.id)}">${product.productType === 'RAW_MATERIAL' ? 'Materia prima' : 'Producto'} — ${escapeHtml(product.sku ? `${product.sku} - ` : '')}${escapeHtml(product.name)} (${escapeHtml(product.unit)})</option>`
+  `<option value="${escapeHtml(product.id)}" data-unit="${escapeHtml(formatProductUnit(product.unit))}">${product.productType === 'RAW_MATERIAL' ? 'Materia prima' : 'Producto'} — ${escapeHtml(product.sku ? `${product.sku} - ` : '')}${escapeHtml(product.name)} (${escapeHtml(formatProductUnit(product.unit))})</option>`
 ).join('');
 const today = new Date().toISOString().slice(0, 10);
 %>
@@ -46,11 +46,12 @@ const today = new Date().toISOString().slice(0, 10);
                     </select>
                   </div>
                   <div class="col-md-2">
-                    <label class="form-label">Cantidad</label>
+                    <label class="form-label">Cantidad (<span data-purchase-unit>unidad</span>)</label>
                     <input class="form-control" type="number" step="0.001" min="0.001" name="details[0][quantity]" required />
+                    <small class="text-light-emphasis">Peso en kg (0,25 kg = 250 gramos); volumen en L (0,5 L = 500 ml).</small>
                   </div>
                   <div class="col-md-3">
-                    <label class="form-label">Costo unitario</label>
+                    <label class="form-label">Costo por <span data-purchase-unit>unidad</span></label>
                     <input class="form-control" type="number" step="0.01" min="0" name="details[0][unitCost]" required />
                   </div>
                 </div>
@@ -64,11 +65,11 @@ const today = new Date().toISOString().slice(0, 10);
                     </select>
                   </div>
                   <div class="col-md-2">
-                    <label class="form-label">Cantidad</label>
+                    <label class="form-label">Cantidad (<span data-purchase-unit>unidad</span>)</label>
                     <input class="form-control" type="number" step="0.001" min="0.001" name="details[__INDEX__][quantity]" />
                   </div>
                   <div class="col-md-3">
-                    <label class="form-label">Costo unitario</label>
+                    <label class="form-label">Costo por <span data-purchase-unit>unidad</span></label>
                     <input class="form-control" type="number" step="0.01" min="0" name="details[__INDEX__][unitCost]" />
                   </div>
                   <div class="col-md-1">
@@ -91,6 +92,12 @@ const today = new Date().toISOString().slice(0, 10);
                 });
                 lines.addEventListener('click', function (event) {
                   if (event.target.closest('.remove-purchase-line')) event.target.closest('.purchase-line').remove();
+                });
+                lines.addEventListener('change', function (event) {
+                  if (event.target.matches('select[name$="[productId]"]')) {
+                    var unit = event.target.selectedOptions[0].dataset.unit || 'unidad';
+                    event.target.closest('.purchase-line').querySelectorAll('[data-purchase-unit]').forEach(function (label) { label.textContent = unit; });
+                  }
                 });
               })();
             </script>

@@ -186,6 +186,10 @@ Antes de desplegar la gestión de recetas sobre una base existente, aplica `scri
 
 Antes de desplegar esta versión sobre una base existente, realiza un respaldo y aplica `scripts\migrations\011_product_types.sql` con `psql -v ON_ERROR_STOP=1`. Los artículos anteriores quedan como productos para vender, salvo los ya usados en recetas, que pasan a ser materias primas. Después del despliegue, configura las recetas desde el catálogo; al vender un producto con receta se descuenta el stock de sus ingredientes de la sucursal activa.
 
+### Unidades automáticas de peso y volumen
+
+Antes de desplegar esta versión, aplica `scripts\migrations\012_metric_product_units.sql`. Convierte cantidades de gramos a kg y de ml a L en stock, compras, ventas, movimientos y recetas, y ajusta precios unitarios para conservar los importes históricos. En la pantalla, cantidades menores a 1 kg se muestran en gramos y menores a 1 L en ml; para ingresar valores se usan kg y L.
+
 ### Backups de empresa
 
 Antes de habilitar la sección Backups en una base existente, aplica `scripts\migrations\010_company_backups.sql` a PostgreSQL. Los backups almacenan únicamente los datos operativos de su empresa; el borrado conserva empresas, sucursales, usuarios, roles y auditoría. La opción de borrar genera antes un backup automático.

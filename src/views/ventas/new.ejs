@@ -8,7 +8,7 @@ const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => (
 }[character]));
 const productOptions = (products || []).map((product) => {
   const quantity = Number(product.stocks?.[0]?.currentQuantity || 0);
-  return '<option value="' + escapeHtml(product.id) + '" data-price="' + Number(product.salePrice).toFixed(2) + '">' + escapeHtml(product.name) + (product.hasRecipe ? ' — con receta' : ' — disponible: ' + formatQuantity(quantity)) + '</option>';
+  return '<option value="' + escapeHtml(product.id) + '" data-price="' + Number(product.salePrice).toFixed(2) + '" data-unit="' + escapeHtml(formatProductUnit(product.unit)) + '">' + escapeHtml(product.name) + (product.hasRecipe ? ' — con receta' : ' — disponible: ' + formatProductQuantity(quantity, product.unit)) + '</option>';
 }).join('');
 %>
 <%- include('../layouts/app-shell', {
@@ -32,11 +32,12 @@ const productOptions = (products || []).map((product) => {
                     </select>
                   </div>
                   <div class="col-md-3">
-                    <label class="form-label">Cantidad</label>
+                    <label class="form-label">Cantidad (<span data-sale-unit>unidad</span>)</label>
                     <input class="form-control" type="number" step="0.001" min="0.001" name="details[0][quantity]" required />
+                    <small class="text-light-emphasis">Peso en kg (0,05 kg = 50 gramos); volumen en L (0,5 L = 500 ml).</small>
                   </div>
                   <div class="col-md-3">
-                    <label class="form-label">Precio unitario</label>
+                    <label class="form-label">Precio por <span data-sale-unit>unidad</span></label>
                     <input class="form-control" type="number" step="0.01" min="0" name="details[0][unitPrice]" readonly required />
                   </div>
                 </div>
@@ -51,11 +52,11 @@ const productOptions = (products || []).map((product) => {
                     </select>
                   </div>
                   <div class="col-md-3">
-                    <label class="form-label">Cantidad</label>
+                    <label class="form-label">Cantidad (<span data-sale-unit>unidad</span>)</label>
                     <input class="form-control" type="number" step="0.001" min="0.001" name="details[__INDEX__][quantity]" />
                   </div>
                   <div class="col-md-3">
-                    <label class="form-label">Precio unitario</label>
+                    <label class="form-label">Precio por <span data-sale-unit>unidad</span></label>
                     <input class="form-control" type="number" step="0.01" min="0" name="details[__INDEX__][unitPrice]" readonly />
                   </div>
                   <div class="col-md-1">
@@ -82,8 +83,10 @@ const productOptions = (products || []).map((product) => {
                 lines.addEventListener('change', function (event) {
                   if (event.target.matches('select[name$="[productId]"]')) {
                     var option = event.target.selectedOptions[0];
-                    var price = event.target.closest('.sale-line').querySelector('input[name$="[unitPrice]"]');
+                    var line = event.target.closest('.sale-line');
+                    var price = line.querySelector('input[name$="[unitPrice]"]');
                     price.value = option.dataset.price || '';
+                    line.querySelectorAll('[data-sale-unit]').forEach(function (label) { label.textContent = option.dataset.unit || 'unidad'; });
                   }
                 });
               })();

@@ -39,15 +39,15 @@ const canSetStockMinimum = user?.role === 'ADMIN' || user?.permissions?.includes
                   <tr>
                     <td>${escapeHtml(stock.product?.name || stock.productId)}</td>
                     <td>${escapeHtml(stock.local?.name || '—')}</td>
-                    <td>${formatQuantity(stock.currentQuantity)} ${escapeHtml(stock.product?.unit || '')}</td>
-                    <td>${formatQuantity(stock.minimumQuantity)} ${escapeHtml(stock.product?.unit || '')}</td>
+                    <td>${formatProductQuantity(stock.currentQuantity, stock.product?.unit)}</td>
+                    <td>${formatProductQuantity(stock.minimumQuantity, stock.product?.unit)}</td>
                     <td>${stock.lastMovementAt ? new Date(stock.lastMovementAt).toLocaleString('es-AR') : 'Sin movimientos'}</td>
                     ${canSetStockMinimum ? `<td>
                       <form method="post" action="/stock/${escapeHtml(stock.id)}/minimo" class="d-flex gap-2 align-items-center">
                         <label class="visually-hidden" for="minimum-${escapeHtml(stock.id)}">Cantidad para avisar</label>
                         <div class="input-group input-group-sm">
                           <input id="minimum-${escapeHtml(stock.id)}" class="form-control" type="number" name="minimumQuantity" value="${formatQuantityInput(stock.minimumQuantity)}" min="0" step="0.001" required />
-                          <span class="input-group-text">${escapeHtml(stock.product?.unit || '')}</span>
+                          <span class="input-group-text">${escapeHtml(formatProductUnit(stock.product?.unit))}</span>
                         </div>
                         <button class="btn btn-sm btn-outline-light" type="submit">Guardar</button>
                       </form>

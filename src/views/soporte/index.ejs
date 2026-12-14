@@ -18,11 +18,25 @@
       <section class="panel-card mb-3">
         <h2>Empresas</h2>
         <% if (!companies.length) { %><p>No hay empresas disponibles.</p><% } %>
-        <% companies.forEach((company) => { %>
+        <h3 class="h5 mt-3">Empresas activas</h3>
+        <% const activeCompanies = companies.filter((company) => company.isActive); %>
+        <% if (!activeCompanies.length) { %><p class="text-light-emphasis">No hay empresas activas.</p><% } %>
+        <% activeCompanies.forEach((company) => { %>
           <div class="d-flex justify-content-between align-items-center mb-2">
-            <span><%= company.name %><%= company.isActive ? '' : ' (inactiva)' %></span>
+            <span><%= company.name %></span>
             <form method="post" action="/soporte/acceder/<%= company.id %>">
               <button class="btn btn-light">Acceder</button>
+            </form>
+          </div>
+        <% }) %>
+        <h3 class="h5 mt-4">Empresas dadas de baja</h3>
+        <% const inactiveCompanies = companies.filter((company) => !company.isActive); %>
+        <% if (!inactiveCompanies.length) { %><p class="text-light-emphasis">No hay empresas dadas de baja.</p><% } %>
+        <% inactiveCompanies.forEach((company) => { %>
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span><%= company.name %></span>
+            <form method="post" action="/soporte/acceder/<%= company.id %>">
+              <button class="btn btn-outline-light">Consultar</button>
             </form>
           </div>
         <% }) %>

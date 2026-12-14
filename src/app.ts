@@ -10,7 +10,7 @@ import { notFoundHandler } from './middlewares/not-found.middleware';
 import { BootstrapSecurityService } from './services/bootstrap-security.service';
 import { supportContext } from './middlewares/support.middleware';
 import { loadNavigationPermissions } from './middlewares/permission.middleware';
-import { formatQuantity, formatQuantityInput } from './utils/quantity-format.util';
+import { formatProductQuantity, formatProductUnit, formatQuantity, formatQuantityInput } from './utils/quantity-format.util';
 
 export const createApp = () => {
   const app = express();
@@ -45,6 +45,8 @@ export const createApp = () => {
     res.locals.isProduction = isProduction;
     res.locals.formatQuantity = formatQuantity;
     res.locals.formatQuantityInput = formatQuantityInput;
+    res.locals.formatProductQuantity = formatProductQuantity;
+    res.locals.formatProductUnit = formatProductUnit;
     next();
   });
 
