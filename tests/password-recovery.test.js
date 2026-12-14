@@ -14,7 +14,7 @@ const { createUserValidator } = require('../dist/validators/security.validator.j
 const { SecurityService } = require('../dist/services/security.service.js');
 
 async function fixture(fn) {
-  const originals = [User.findOne, Company.findOne, Local.findOne, sequelize.transaction, nodemailer.createTransport];
+  const originals = [User.findOne, User.findAll, Company.findOne, Local.findOne, sequelize.transaction, nodemailer.createTransport];
   const settings = { ...env.recovery };
   Object.assign(env.recovery, {
     baseUrl: 'http://localhost:3000', host: 'smtp.example.test', port: 587,
@@ -27,6 +27,7 @@ async function fixture(fn) {
     resetTokenHash: null, resetExpiresAt: null, resetRequestedAt: null,
     async save() {},
   };
+  User.findAll = async () => [user];
   User.findOne = async ({ where }) => {
     if (where[Op.or]) {
       return where[Op.or].some((item) => item.username === user.username || item.email === user.email) ? user : null;
@@ -44,25 +45,25 @@ async function fixture(fn) {
   try {
     await fn({ user, sent, service: new PasswordRecoveryService() });
   } finally {
-    [User.findOne, Company.findOne, Local.findOne, sequelize.transaction, nodemailer.createTransport] = originals;
+    [User.findOne, User.findAll, Company.findOne, Local.findOne, sequelize.transaction, nodemailer.createTransport] = originals;
     Object.assign(env.recovery, settings);
   }
 }
 
 test('envía un enlace al correo secundario y guarda solo el hash', async () => fixture(async ({ user, sent, service }) => {
-  await service.request('owner');
+  await service.request('primary@example.test', 'backup@example.test');
   assert.equal(sent.length, 1);
   assert.equal(sent[0].to, 'backup@example.test');
   const token = sent[0].text.match(/\/auth\/restablecer#([a-f0-9]{64})/)[1];
   assert.equal(user.resetTokenHash, crypto.createHash('sha256').update(token).digest('hex'));
   assert.ok(user.resetExpiresAt.getTime() > Date.now());
-  await service.request('owner');
-  await service.request('no-existe');
+  await service.request('primary@example.test', 'backup@example.test');
+  await service.request('missing@example.test', 'backup@example.test');
   assert.equal(sent.length, 1);
 }));
 
 test('el enlace cambia la clave una sola vez e invalida sesiones anteriores', async () => fixture(async ({ user, sent, service }) => {
-  await service.request('primary@example.test');
+  await service.request('primary@example.test', 'backup@example.test');
   const token = sent[0].text.match(/#([a-f0-9]{64})/)[1];
   await service.reset(token, 'nueva-clave-segura');
   assert.equal(await bcrypt.compare('nueva-clave-segura', user.passwordHash), true);
@@ -72,7 +73,7 @@ test('el enlace cambia la clave una sola vez e invalida sesiones anteriores', as
 }));
 
 test('un enlace vencido o una cuenta inactiva no cambia la contraseña', async () => fixture(async ({ user, sent, service }) => {
-  await service.request('owner');
+  await service.request('primary@example.test', 'backup@example.test');
   const token = sent[0].text.match(/#([a-f0-9]{64})/)[1];
   user.resetExpiresAt = new Date(Date.now() - 1);
   await assert.rejects(service.reset(token, 'nueva-clave-segura'), { statusCode: 400 });
@@ -83,7 +84,7 @@ test('un enlace vencido o una cuenta inactiva no cambia la contraseña', async (
 }));
 
 test('la contraseña de recuperación respeta los límites y la política de soporte', async () => fixture(async ({ sent, service }) => {
-  await service.request('owner');
+  await service.request('primary@example.test', 'backup@example.test');
   const token = sent[0].text.match(/#([a-f0-9]{64})/)[1];
   await assert.rejects(service.reset(token, 'corta'), { statusCode: 400 });
   await assert.rejects(service.reset(token, 'á'.repeat(37)), { statusCode: 400 });

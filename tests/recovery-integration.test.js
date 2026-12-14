@@ -133,13 +133,13 @@ test('migraciones y recuperación funcionan con PostgreSQL', {
     });
     assert.equal(response.status, 302);
     assert.equal((await User.findOne({ where: { username: 'test-employee' } })).recoveryEmail, 'employee-backup@example.test');
-    response = await request('/auth/recuperar', { identifier: 'primary@example.test' }, false);
+    response = await request('/auth/recuperar', { email: 'primary@example.test', recoveryEmail: 'backup@example.test' }, false);
     assert.equal(response.status, 200);
     const genericMessage = await response.text();
     assert.equal(mail[0].to, 'backup@example.test');
     const token = mail[0].text.match(/#([a-f0-9]{64})/)[1];
     assert.doesNotMatch(genericMessage, /backup@example\.test/);
-    response = await request('/auth/recuperar', { identifier: 'unknown@example.test' }, false);
+    response = await request('/auth/recuperar', { email: 'unknown@example.test', recoveryEmail: 'backup@example.test' }, false);
     assert.equal(response.status, 200);
     assert.equal(await response.text(), genericMessage);
     const account = await User.findOne({ where: { email: 'primary@example.test' } });
@@ -147,10 +147,10 @@ test('migraciones y recuperación funcionan con PostgreSQL', {
     const remaining = account.resetExpiresAt.getTime() - Date.now();
     assert.ok(remaining > 29 * 60 * 1000 && remaining <= 30 * 60 * 1000);
     for (let i = 0; i < 8; i++) {
-      response = await request('/auth/recuperar', { identifier: 'unknown@example.test' }, false);
+      response = await request('/auth/recuperar', { email: 'unknown@example.test', recoveryEmail: 'backup@example.test' }, false);
       assert.equal(response.status, 200);
     }
-    response = await request('/auth/recuperar', { identifier: 'unknown@example.test' }, false);
+    response = await request('/auth/recuperar', { email: 'unknown@example.test', recoveryEmail: 'backup@example.test' }, false);
     assert.equal(response.status, 429);
     response = await request('/auth/restablecer', { token, password: 'clave-nueva', confirmPassword: 'clave-nueva' }, false);
     assert.equal(response.status, 302);

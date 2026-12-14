@@ -37,13 +37,13 @@ async function activeCompanyFor(user: User, transaction: Transaction): Promise<C
 }
 
 export class PasswordRecoveryService {
-  async request(recoveryEmail: string): Promise<void> {
+  async request(email: string, recoveryEmail: string): Promise<void> {
     const settings = mailSettings();
     const token = crypto.randomBytes(32).toString('hex');
     const now = new Date();
     const recipient = await sequelize.transaction(async (transaction) => {
       const users = await User.findAll({
-        where: { [Op.and]: [where(fn('lower', col('recovery_email')), recoveryEmail.trim().toLowerCase())] },
+        where: { [Op.and]: [where(fn('lower', col('email')), email.trim().toLowerCase()), where(fn('lower', col('recovery_email')), recoveryEmail.trim().toLowerCase())] },
         transaction,
         lock: transaction.LOCK.UPDATE,
       });
@@ -77,8 +77,9 @@ export class PasswordRecoveryService {
         subject: 'Recuperar contraseña de GastroCloud',
         text: `Para crear una nueva contraseña, abre este enlace durante los próximos 30 minutos:\n\n${link}\n\nSi no solicitaste el cambio, ignora este mensaje.`,
       });
-    } catch {
-      console.error('No se pudo enviar un correo de recuperación. Revisa la configuración SMTP.');
+    } catch (error) {
+      const mailError = error as { code?: string; responseCode?: number; command?: string };
+      console.error('No se pudo enviar el correo de recuperación.', { code: mailError.code, responseCode: mailError.responseCode, command: mailError.command });
     } finally {
       transport.close();
     }
