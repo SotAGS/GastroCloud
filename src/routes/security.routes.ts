@@ -124,10 +124,6 @@ router.patch(
   (req: Request, res: Response, next: NextFunction) => securityController.updateUserSecurity(req, res, next),
 );
 
-router.post('/usuarios/empleado/reset-password', requireAuth, requireSubscriptionPlan(SubscriptionPlan.PREMIUM), requireRole(UserRole.ADMIN), requirePermission('seguridad:manage-users'), (req, res, next) =>
-  securityController.resetEmployeePassword(req, res, next),
-);
-
 router.post(
   '/roles',
   requireAuth,

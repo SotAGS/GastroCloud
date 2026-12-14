@@ -34,12 +34,12 @@ export class Product extends Model {
   declare id: string;
 
   @ForeignKey(() => Category)
-  @Column({ type: DataType.UUID, allowNull: false })
-  declare categoryId: string;
+  @Column({ type: DataType.UUID, allowNull: true })
+  declare categoryId: string | null;
 
   @ForeignKey(() => Supplier)
-  @Column({ type: DataType.UUID, allowNull: false })
-  declare supplierId: string;
+  @Column({ type: DataType.UUID, allowNull: true })
+  declare supplierId: string | null;
 
   @ForeignKey(() => Company)
   @Column({ type: DataType.UUID, allowNull: true })
@@ -74,10 +74,10 @@ export class Product extends Model {
   declare isActive: boolean;
 
   @BelongsTo(() => Category)
-  declare category: Category;
+  declare category: Category | null;
 
   @BelongsTo(() => Supplier)
-  declare supplier: Supplier;
+  declare supplier: Supplier | null;
 
   @BelongsTo(() => Company)
   declare company: Company | null;

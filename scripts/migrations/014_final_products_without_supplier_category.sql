@@ -1,0 +1,6 @@
+BEGIN;
+
+ALTER TABLE product ALTER COLUMN category_id DROP NOT NULL;
+ALTER TABLE product ALTER COLUMN supplier_id DROP NOT NULL;
+
+COMMIT;

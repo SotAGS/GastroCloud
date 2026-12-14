@@ -136,6 +136,90 @@ body {
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
 }
 
+.report-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.report-cards-grid .stat-card {
+  min-width: 0;
+}
+
+.report-cards-grid .stat-card h3 {
+  font-size: 1rem;
+}
+
+.report-chart {
+  padding: 18px;
+  border: 1px solid rgba(143, 183, 224, 0.2);
+  border-radius: var(--radius);
+  background: linear-gradient(145deg, rgba(24, 53, 86, 0.72), rgba(8, 24, 43, 0.72));
+}
+
+.report-chart h3 {
+  margin: 0 0 16px;
+  font-size: 1.05rem;
+}
+
+.report-chart-list {
+  display: grid;
+  gap: 12px;
+}
+
+.report-chart-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(100px, 2fr) minmax(90px, auto);
+  align-items: center;
+  gap: 12px;
+}
+
+.report-chart-label,
+.report-chart-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.report-chart-label { color: var(--text-primary); }
+.report-chart-value { color: var(--accent-soft); text-align: right; font-variant-numeric: tabular-nums; }
+
+.report-chart-track {
+  height: 14px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(5, 14, 27, 0.75);
+}
+
+.report-chart-bar {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #287bdb, #57d3ca);
+  box-shadow: 0 0 12px rgba(67, 178, 220, 0.28);
+}
+
+.report-chart-note { margin: 14px 0 0; color: var(--text-muted); font-size: 0.85rem; }
+
+@media (max-width: 1250px) {
+  .report-cards-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (max-width: 980px) {
+  .report-cards-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 700px) {
+  .report-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .report-chart-row { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; }
+  .report-chart-label { grid-column: 1 / -1; }
+  .report-chart-track { grid-column: 1; }
+  .report-chart-value { grid-column: 2; }
+}
+
+@media (max-width: 420px) {
+  .report-cards-grid { grid-template-columns: 1fr; }
+}
+
 .stat-card,
 .panel-card {
   background: var(--bg-card);

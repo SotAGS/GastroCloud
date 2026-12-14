@@ -64,7 +64,7 @@ const defaultSupplierId = viewSuppliers.length === 1 ? viewSuppliers[0].id : '';
 const hasSaleCategories = (categories || []).some((category) => category.isActive && category.nameNormalized !== 'INSUMOS');
 const renderProductTable = (items, isRawMaterial = false) => !items.length ? '<p class="text-light-emphasis">No hay artículos en esta lista.</p>' : `
   <div class="table-responsive"><table class="table table-dark table-hover align-middle">
-    <thead><tr><th>Código - ${isRawMaterial ? 'Insumo' : 'Producto'}</th>${isRawMaterial ? '' : '<th>Categoría</th>'}<th>Proveedor</th>${isRawMaterial ? '' : '<th>Precio</th>'}<th>Stock de mi sucursal</th><th>Estado</th><th>Acciones</th></tr></thead>
+    <thead><tr><th>Código - ${isRawMaterial ? 'Insumo' : 'Producto'}</th>${isRawMaterial ? '<th>Proveedor</th>' : ''}${isRawMaterial ? '' : '<th>Precio</th>'}<th>Stock actual</th><th>Estado</th><th>Acciones</th></tr></thead>
     <tbody>${items.map((product) => {
       const stock = (product.stocks || []).find((item) => item.localId === user.localId);
       const id = escapeHtml(product.id);
@@ -73,8 +73,7 @@ const renderProductTable = (items, isRawMaterial = false) => !items.length ? '<p
       return `
         <tr>
           <td>${escapeHtml(product.sku ? `${product.sku} - ${product.name}` : product.name)}</td>
-          ${isRawMaterial ? '' : `<td>${escapeHtml(product.category?.name || '—')}</td>`}
-          <td>${escapeHtml(product.supplier?.businessName || 'Proveedor pendiente de asignación')}${product.supplier && !product.supplier.isActive ? ' (inactivo)' : ''}</td>
+          ${isRawMaterial ? `<td>${escapeHtml(product.supplier?.businessName || 'Proveedor pendiente de asignación')}${product.supplier && !product.supplier.isActive ? ' (inactivo)' : ''}</td>` : ''}
           ${isRawMaterial ? '' : `<td>$ ${Number(product.salePrice).toFixed(2)} / ${escapeHtml(unitLabel)}</td>`}
           <td>${formatProductQuantity(stock?.currentQuantity || 0, product.unit)}</td>
           <td><span class="status-pill">${product.isActive ? 'Activo' : 'Dado de baja'}</span></td>
@@ -85,8 +84,7 @@ const renderProductTable = (items, isRawMaterial = false) => !items.length ? '<p
                 <input type="hidden" name="_method" value="PUT" />
                 <input type="hidden" name="localId" value="${escapeHtml(user.localId)}" />
                 <input type="hidden" name="noAdditionalIngredients" value="on" />
-                ${isRawMaterial ? `<input type="hidden" name="categoryId" value="${escapeHtml(product.categoryId)}" />` : `<div class="col-md-4"><label class="form-label">Categoría</label><select class="form-select" name="categoryId" required>${productCategories}</select></div>`}
-                <div class="col-md-4"><label class="form-label">Proveedor</label><select class="form-select" name="supplierId" required>${supplierOptions(product.supplierId)}</select></div>
+                ${isRawMaterial ? `<input type="hidden" name="categoryId" value="${escapeHtml(product.categoryId || '')}" /><div class="col-md-4"><label class="form-label">Proveedor</label><select class="form-select" name="supplierId" required>${supplierOptions(product.supplierId)}</select></div>` : ''}
                 <div class="col-md-4"><label class="form-label">Nombre</label><input class="form-control" name="name" value="${escapeHtml(product.name)}" maxlength="120" required /></div>
                 <div class="col-md-4"><label class="form-label">Código SKU</label><input class="form-control" name="sku" value="${escapeHtml(product.sku || '')}" maxlength="40" /></div>
                 <input type="hidden" name="productType" value="${escapeHtml(product.productType)}" />
@@ -119,23 +117,25 @@ const renderProductTable = (items, isRawMaterial = false) => !items.length ? '<p
           <a class="btn btn-sm btn-outline-light" href="/catalogo/proveedores">Proveedores</a>
         </div>
       </div>
+      <div class="btn-group mb-3" role="group" aria-label="Tipo de artículo a crear">
+        <button class="btn btn-light" type="button" data-catalog-form="producto">Nuevo producto</button>
+        <button class="btn btn-outline-light" type="button" data-catalog-form="insumo">Nuevo insumo</button>
+      </div>
       <div class="row g-3 mb-4">
         <div class="col-12">
-          <section class="border rounded-3 p-3 p-lg-4" id="nuevo-producto">
+          <section class="border rounded-3 p-3 p-lg-4" id="nuevo-producto-form">
             <h3 class="section-title h5 mb-1">Nuevo producto</h3>
             <p class="text-light-emphasis">Carga aquí lo que vendes. Si consume insumos, indica la cantidad usada en cada venta.</p>
-            ${!locals.length || !hasSaleCategories || !viewSuppliers.length
-              ? `<div class="alert alert-info mb-0">${!locals.length ? 'Esta cuenta no tiene una sucursal activa.' : !hasSaleCategories ? 'Para crear productos, primero agrega una categoría para productos de venta.' : 'Para crear productos, primero agrega un proveedor activo.'} ${!hasSaleCategories && locals.length ? '<a href="/catalogo/categorias">Crear categoría</a>' : !viewSuppliers.length && locals.length ? '<a href="/catalogo/proveedores">Crear proveedor</a>' : ''}</div>`
+            ${!locals.length
+              ? `<div class="alert alert-info mb-0">Esta empresa no tiene una ubicación activa para registrar stock.</div>`
               : `
                 <form method="post" action="/catalogo/productos" class="row g-3">
                   <input type="hidden" name="productType" id="new-product-type" value="PRODUCT" />
                   <div class="col-md-6 col-xl-3"><label class="form-label">Nombre</label><input class="form-control" name="name" maxlength="120" required /></div>
                   <div class="col-md-6 col-xl-3"><label class="form-label">Código SKU</label><input class="form-control" name="sku" maxlength="40" /></div>
-                  <div class="col-md-6 col-xl-3"><label class="form-label">Categoría</label><select class="form-select" name="categoryId" id="new-product-category" required><option value="">Seleccionar</option>${activeCategoryOptions}</select></div>
-                  <div class="col-md-6 col-xl-3"><label class="form-label">Proveedor</label><select class="form-select" name="supplierId" required>${supplierOptions(defaultSupplierId)}</select></div>
                   <div class="col-md-6 col-xl-3"><label class="form-label">Unidad de medida</label><select class="form-select product-unit-select" name="unit" required>${unitOptions()}</select></div>
                   <div class="col-md-6 col-xl-3"><label class="form-label">Precio por <span data-unit-label>unidad</span></label><input class="form-control" type="number" step="0.01" min="0" name="salePrice" value="0" required /></div>
-                  <div class="col-md-6 col-xl-3"><label class="form-label">Sucursal</label><select class="form-select" name="localId" required>${localOptions(user?.localId || locals[0].id)}</select></div>
+                  <input type="hidden" name="localId" value="${escapeHtml(user?.localId || locals[0].id)}" />
                   <div class="col-md-6 col-xl-3"><label class="form-label">Descripción</label><input class="form-control" name="description" maxlength="300" /></div>
                   <div class="col-12">
                     <div class="border rounded-3 p-3">
@@ -147,7 +147,7 @@ const renderProductTable = (items, isRawMaterial = false) => !items.length ? '<p
                     </div>
                   </div>
                   <div class="col-12" id="new-product-recipe-box">
-                    <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="noAdditionalIngredients" id="no-additional-ingredients" /><label class="form-check-label" for="no-additional-ingredients">Producto de venta directa (no descuenta insumos)</label><small class="d-block text-light-emphasis ms-4">Marca esta opción para productos únicos, como bebidas envasadas.</small></div>
+                    <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="noAdditionalIngredients" id="no-additional-ingredients" /><label class="form-check-label" for="no-additional-ingredients">Producto sin receta de insumos</label><small class="d-block text-light-emphasis ms-4">Úsalo para artículos listos para vender, como bebidas envasadas.</small></div>
                     <div id="new-product-recipe-lines" hidden></div>
                     <template id="new-product-recipe-template"><div class="row g-2 align-items-end mb-2 recipe-line"><div class="col-md-6"><label class="form-label">Insumo</label><select class="form-select" name="recipeItems[__INDEX__][ingredientProductId]" disabled><option value="">Seleccionar insumo</option>${rawMaterialOptions}</select></div><div class="col-md-3"><label class="form-label">Cantidad usada por producto (<span data-recipe-unit>unidad</span>)</label><input class="form-control" type="number" name="recipeItems[__INDEX__][quantity]" min="0.001" step="0.001" disabled /><small class="text-light-emphasis">Peso en kg; volumen en L.</small></div><div class="col-md-2"><button class="btn btn-outline-danger remove-recipe-line" type="button">Quitar</button></div></div></template>
                     <div id="new-product-recipe-actions" hidden><button class="btn btn-sm btn-outline-light" id="add-recipe-line" type="button">Agregar otro insumo</button></div>
@@ -159,7 +159,7 @@ const renderProductTable = (items, isRawMaterial = false) => !items.length ? '<p
           </section>
         </div>
         <div class="col-12">
-          <section class="border rounded-3 p-3 p-lg-4" id="nuevo-insumo">
+          <section class="border rounded-3 p-3 p-lg-4" id="nuevo-insumo-form" hidden>
             <h3 class="section-title h5 mb-1">Nuevo insumo</h3>
             <p class="text-light-emphasis">Registra materias primas que se compran y se usan para preparar productos. La categoría “Insumos” se asigna automáticamente.</p>
             ${!locals.length || !viewSuppliers.length
@@ -170,7 +170,7 @@ const renderProductTable = (items, isRawMaterial = false) => !items.length ? '<p
                   <div class="col-md-6 col-xl-3"><label class="form-label">Código SKU</label><input class="form-control" name="sku" maxlength="40" /></div>
                   <div class="col-md-6 col-xl-3"><label class="form-label">Proveedor</label><select class="form-select" name="supplierId" required>${supplierOptions(defaultSupplierId)}</select></div>
                   <div class="col-md-6 col-xl-3"><label class="form-label">Unidad de medida</label><select class="form-select product-unit-select" name="unit" required>${unitOptions()}</select></div>
-                  <div class="col-md-6 col-xl-3"><label class="form-label">Sucursal</label><select class="form-select" name="localId" required>${localOptions(user?.localId || locals[0].id)}</select></div>
+                  <input type="hidden" name="localId" value="${escapeHtml(user?.localId || locals[0].id)}" />
                   <div class="col-md-6 col-xl-3"><label class="form-label">Descripción</label><input class="form-control" name="description" maxlength="300" /></div>
                   <div class="col-12">
                     <div class="border rounded-3 p-3">
@@ -209,6 +209,19 @@ const renderProductTable = (items, isRawMaterial = false) => !items.length ? '<p
       ${renderProductTable(rawMaterialsInactive, true)}
       <script>
         (function () {
+          var productForm = document.getElementById('nuevo-producto-form');
+          var rawMaterialForm = document.getElementById('nuevo-insumo-form');
+          document.querySelectorAll('[data-catalog-form]').forEach(function (button) {
+            button.addEventListener('click', function () {
+              var showProduct = button.dataset.catalogForm === 'producto';
+              productForm.hidden = !showProduct;
+              rawMaterialForm.hidden = showProduct;
+              document.querySelectorAll('[data-catalog-form]').forEach(function (item) {
+                item.classList.toggle('btn-light', item === button);
+                item.classList.toggle('btn-outline-light', item !== button);
+              });
+            });
+          });
           function unitLabel(value) { return value === 'peso' ? 'kg' : value === 'volumen' ? 'L' : 'unidad'; }
           document.querySelectorAll('.product-unit-select').forEach(function (select) {
             function updateLabels() {

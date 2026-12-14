@@ -65,12 +65,6 @@ const permissionLabels = {
           : ''
       }
 
-      ${canManageRoles ? `<div class="d-flex gap-2 flex-wrap mb-3">
-        <form method="post" action="/seguridad/usuarios/empleado/reset-password">
-          <button class="btn btn-sm btn-outline-light" type="submit">Reset clave empleado a empleado123</button>
-        </form>
-      </div>` : ''}
-
       <h3 class="section-title h5 mb-2">Crear usuario</h3>
       <form method="post" action="/seguridad/usuarios" class="row g-2 mb-4">
         <div class="col-md-3">

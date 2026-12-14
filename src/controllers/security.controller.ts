@@ -1,8 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import { SecurityService } from '../services/security.service';
 import { HttpError } from '../utils/http-error.util';
-import bcrypt from 'bcrypt';
-import { User } from '../models';
 
 export class SecurityController {
   private readonly securityService = new SecurityService();
@@ -217,24 +215,4 @@ export class SecurityController {
     }
   }
 
-  async resetEmployeePassword(req: Request, res: Response, next: NextFunction): Promise<void> {
-    try {
-      const companyId = req.session.user?.companyId;
-      const user = companyId ? await User.findOne({ where: { username: 'empleado', companyId } }) : null;
-      if (!user) {
-        throw new HttpError(404, 'Usuario empleado no encontrado.');
-      }
-
-      user.passwordHash = await bcrypt.hash('empleado123', 10);
-      user.resetTokenHash = null;
-      user.resetExpiresAt = null;
-      user.resetRequestedAt = null;
-      user.isActive = true;
-      await user.save();
-
-      res.redirect('/seguridad');
-    } catch (error) {
-      next(error);
-    }
-  }
 }

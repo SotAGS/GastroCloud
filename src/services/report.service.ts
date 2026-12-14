@@ -14,6 +14,7 @@ export interface ReportTable {
   description: string;
   headers: string[];
   rows: string[][];
+  chart?: { title: string; points: Array<{ label: string; value: number; formattedValue: string }> };
 }
 
 export class ReportService {
@@ -29,6 +30,7 @@ export class ReportService {
           description: 'Importe total y cantidad de ventas confirmadas en la empresa durante el período seleccionado.',
           headers: ['Período', 'Importe vendido', 'Ventas'],
           rows: [['Total de la empresa', money(report.salesTotal), String(report.salesCount)]],
+          chart: { title: 'Ventas confirmadas en el período', points: [{ label: 'Total vendido', value: report.salesTotal, formattedValue: money(report.salesTotal) }] },
         };
       case 'ventas-mensuales':
         return {
@@ -36,6 +38,7 @@ export class ReportService {
           description: 'Ventas agrupadas por mes dentro del rango seleccionado.',
           headers: ['Mes', 'Importe vendido', 'Ventas'],
           rows: report.monthlySales.map((row) => [row.month, money(row.total), String(row.count)]),
+          chart: { title: 'Importe vendido por mes', points: report.monthlySales.map((row) => ({ label: row.month, value: row.total, formattedValue: money(row.total) })) },
         };
       case 'productos-mas-vendidos':
         return {
@@ -43,6 +46,7 @@ export class ReportService {
           description: 'Los diez productos con mayor cantidad vendida en el rango seleccionado.',
           headers: ['Producto', 'Cantidad', 'Importe'],
           rows: report.bestSellingProducts.map((row) => [row.name, quantity(row.quantity, row.unit), money(row.total)]),
+          chart: { title: 'Unidades vendidas por producto', points: report.bestSellingProducts.map((row) => ({ label: row.name, value: row.quantity, formattedValue: quantity(row.quantity, row.unit) })) },
         };
       case 'ventas-recientes':
         return {
@@ -55,6 +59,7 @@ export class ReportService {
             sale.status === 'CANCELLED' ? 'Anulada' : 'Completada',
             money(Number(sale.total)),
           ]),
+          chart: { title: 'Importe de las ventas recientes', points: report.recentSales.slice(0, 12).reverse().map((sale) => ({ label: sale.saleNumber, value: Number(sale.total), formattedValue: money(Number(sale.total)) })) },
         };
       case 'compras-proveedor': {
         const scope = getTenantScope(user);
@@ -83,11 +88,13 @@ export class ReportService {
             type: QueryTypes.SELECT,
           },
         );
+        const chartPoints = rows.slice(0, 12).map((row) => ({ label: row.supplier, value: Number(row.received), formattedValue: money(Number(row.received)) }));
         return {
           title: 'Compras por proveedor',
           description: 'Pedidos realizados a cada proveedor e importe de lo recibido en el período.',
           headers: ['Proveedor', 'Pedidos', 'Importe recibido'],
           rows: rows.map((row) => [row.supplier, row.orders, money(Number(row.received))]),
+          chart: { title: 'Importe recibido por proveedor', points: chartPoints },
         };
       }
       case 'stock-periodo':
@@ -114,12 +121,14 @@ export class ReportService {
               description: 'Productos cuyo stock al cierre del período está en el mínimo o por debajo.',
               headers: ['Producto', 'Disponible al cierre', 'Mínimo'],
               rows: selected.map((row) => [row.product, quantity(row.closingQuantity, row.unit), quantity(row.minimumQuantity, row.unit)]),
+              chart: { title: 'Stock disponible frente al mínimo', points: selected.slice(0, 15).map((row) => ({ label: row.product, value: row.closingQuantity, formattedValue: `${quantity(row.closingQuantity, row.unit)} · mín. ${quantity(row.minimumQuantity, row.unit)}` })) },
             }
           : {
               title: 'Existencias de la empresa',
               description: 'Stock al inicio y al cierre del período, calculado desde los movimientos registrados.',
               headers: ['Producto', 'Stock inicial', 'Entradas/salidas netas', 'Stock final'],
               rows: selected.map((row) => [row.product, quantity(row.openingQuantity, row.unit), quantity(row.change, row.unit), quantity(row.closingQuantity, row.unit)]),
+              chart: { title: 'Stock final por producto', points: selected.slice(0, 15).map((row) => ({ label: row.product, value: row.closingQuantity, formattedValue: quantity(row.closingQuantity, row.unit) })) },
             };
       }
       case 'movimientos-stock': {
@@ -150,6 +159,11 @@ export class ReportService {
             type: QueryTypes.SELECT,
           },
         );
+        const movementCounts = new Map<string, number>();
+        rows.forEach((row) => {
+          const label = row.movementType === 'ENTRADA' ? 'Entrada' : row.movementType === 'SALIDA' ? 'Salida' : 'Ajuste';
+          movementCounts.set(label, (movementCounts.get(label) ?? 0) + 1);
+        });
         return {
           title: 'Movimientos de stock',
           description: 'Entradas, salidas y ajustes de inventario registrados en el período (máximo 2.000 filas).',
@@ -160,6 +174,7 @@ export class ReportService {
             row.originType === 'COMPRA' ? 'Compra' : row.originType === 'VENTA' ? 'Venta' : 'Ajuste manual',
             quantity(row.quantity, row.unit),
           ]),
+          chart: { title: 'Movimientos por tipo', points: [...movementCounts].map(([label, value]) => ({ label, value, formattedValue: String(value) })) },
         };
       }
       default:

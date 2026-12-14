@@ -28,7 +28,7 @@ test('el catálogo es de la empresa y muestra solo el stock de la sucursal del u
   }
 });
 
-test('el producto queda asociado a un proveedor y conserva el stock en la sucursal elegida', async () => {
+test('el producto de venta no necesita categoría ni proveedor y conserva su stock', async () => {
   const originals = [Local.findOne, Category.findOne, Product.findOne, Product.create, Stock.create, Supplier.findOne, ProductRecipeItem.count, sequelize.transaction];
   try {
     Local.findOne = async () => ({ id: 'branch-b' });
@@ -47,8 +47,8 @@ test('el producto queda asociado a un proveedor y conserva el stock en la sucurs
       sku: '123', unit: 'unidad', salePrice: 10, initialQuantity: 0, minimumQuantity: 4,
     });
     assert.equal(productValues.companyId, 'company');
-    assert.equal(productValues.categoryId, 'category-from-branch-a');
-    assert.equal(productValues.supplierId, 'supplier');
+    assert.equal(productValues.categoryId, null);
+    assert.equal(productValues.supplierId, null);
     assert.equal(stockValues.localId, 'branch-b');
     assert.equal(stockValues.minimumQuantity, 4);
     assert.ok(checks.every((where) => where.companyId === 'company' && where.localId[Op.not] === null));

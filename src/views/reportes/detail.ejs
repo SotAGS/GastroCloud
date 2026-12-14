@@ -3,6 +3,7 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[character]));
 const params = `from=${encodeURIComponent(dateRange?.from || '')}&to=${encodeURIComponent(dateRange?.to || '')}`;
+const chartMaximum = Math.max(1, ...(report.chart?.points || []).map((point) => Number(point.value) || 0));
 %>
 <%- include('../layouts/app-shell', {
   title: report.title,
@@ -24,6 +25,22 @@ const params = `from=${encodeURIComponent(dateRange?.from || '')}&to=${encodeURI
         <a class="btn btn-outline-light" href="/reportes/${encodeURIComponent(reportType)}">Limpiar</a>
       </form>
       <p class="text-light-emphasis">Sin fechas seleccionadas se muestran todos los registros disponibles.</p>
+      ${report.chart?.points?.length ? `
+        <section class="report-chart mb-4" aria-label="Gráfico: ${escapeHtml(report.chart.title)}">
+          <h3>${escapeHtml(report.chart.title)}</h3>
+          <div class="report-chart-list">
+            ${report.chart.points.map((point) => {
+              const width = Math.max(point.value > 0 ? 3 : 0, Math.min(100, Math.round((point.value / chartMaximum) * 100)));
+              return '<div class="report-chart-row">' +
+                '<span class="report-chart-label" title="' + escapeHtml(point.label) + '">' + escapeHtml(point.label) + '</span>' +
+                '<div class="report-chart-track"><div class="report-chart-bar" style="width:' + width + '%"></div></div>' +
+                '<span class="report-chart-value">' + escapeHtml(point.formattedValue) + '</span>' +
+              '</div>';
+            }).join('')}
+          </div>
+          ${report.chart.points.length === 15 ? '<p class="report-chart-note">Se muestran hasta 15 elementos en el gráfico. La tabla incluye el detalle completo.</p>' : ''}
+        </section>
+      ` : ''}
       <div class="table-responsive">
         <table class="table table-dark table-hover">
           <thead><tr>${report.headers.map((header) => `<th>${escapeHtml(header)}</th>`).join('')}</tr></thead>

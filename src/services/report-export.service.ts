@@ -39,6 +39,27 @@ export class ReportExportService {
 
     drawPageHeading();
     let y = 100;
+    if (report.chart?.points.length) {
+      const points = report.chart.points.slice(0, 8);
+      const maxValue = Math.max(1, ...points.map((point) => Number(point.value) || 0));
+      document.font('Helvetica-Bold').fontSize(11).fillColor('#0d3156')
+        .text(report.chart.title, margin, y, { width: tableWidth });
+      y += 18;
+      const labelWidth = 115;
+      const valueWidth = 105;
+      const barWidth = tableWidth - labelWidth - valueWidth - 16;
+      for (const point of points) {
+        document.font('Helvetica').fontSize(8).fillColor('#172b3e')
+          .text(point.label, margin, y + 2, { width: labelWidth - 8, lineBreak: false, ellipsis: true });
+        document.roundedRect(margin + labelWidth, y, barWidth, 10, 4).fill('#e4edf6');
+        const width = Math.max(point.value > 0 ? 2 : 0, (Math.max(0, point.value) / maxValue) * barWidth);
+        if (width > 0) document.roundedRect(margin + labelWidth, y, width, 10, 4).fill('#3186cf');
+        document.font('Helvetica').fontSize(8).fillColor('#40566d')
+          .text(point.formattedValue, margin + labelWidth + barWidth + 8, y + 2, { width: valueWidth - 8, lineBreak: false, ellipsis: true });
+        y += 13;
+      }
+      y += 10;
+    }
     y = drawTableHeader(y);
     if (!report.rows.length) {
       document.font('Helvetica').fontSize(10).fillColor('#40566d')

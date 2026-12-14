@@ -10,8 +10,8 @@ import { getTenantScope } from '../utils/tenant-scope.util';
 
 interface ProductInput {
   localId: string;
-  categoryId: string;
-  supplierId: string;
+  categoryId?: string;
+  supplierId?: string;
   name: string;
   sku?: string;
   description?: string;
@@ -215,14 +215,11 @@ export class CatalogService {
     this.validateProductInput(payload);
     const local = await this.findLocal(payload.localId, scope.companyId, scope.localId);
     return sequelize.transaction(async (transaction) => {
-      await this.ensureProductSupplier(payload.supplierId, scope.companyId, transaction);
-      const category = payload.productType === ProductType.RAW_MATERIAL
+      const isRawMaterial = payload.productType === ProductType.RAW_MATERIAL;
+      if (isRawMaterial) await this.ensureProductSupplier(payload.supplierId || '', scope.companyId, transaction);
+      const category = isRawMaterial
         ? await this.ensureRawMaterialCategory(scope.companyId, local.id, transaction)
-        : await Category.findOne({
-            where: { id: payload.categoryId, companyId: scope.companyId, localId: { [Op.not]: null }, isActive: true },
-            transaction,
-          });
-      if (!category) throw new HttpError(400, 'La categoría no pertenece a la empresa o está inactiva.');
+        : null;
       await this.ensureProductNameAvailable(normalizeText(payload.name), scope.companyId, transaction);
       if (payload.sku?.trim()) await this.ensureProductSkuAvailable(payload.sku.trim(), scope.companyId, transaction);
 
@@ -230,8 +227,8 @@ export class CatalogService {
         {
           companyId: scope.companyId,
           localId: local.id,
-          categoryId: category.id,
-          supplierId: payload.supplierId,
+          categoryId: category?.id ?? null,
+          supplierId: isRawMaterial ? payload.supplierId! : null,
           name: payload.name.trim(),
           nameNormalized: normalizeText(payload.name),
           sku: payload.sku?.trim() || null,
@@ -295,7 +292,8 @@ export class CatalogService {
         lock: transaction.LOCK.UPDATE,
       });
       if (!product) throw new HttpError(404, 'Producto no encontrado en la empresa.');
-      await this.ensureProductSupplier(payload.supplierId, scope.companyId, transaction);
+      const isRawMaterial = payload.productType === ProductType.RAW_MATERIAL;
+      if (isRawMaterial) await this.ensureProductSupplier(payload.supplierId || '', scope.companyId, transaction);
       if (product.unit !== payload.unit) {
         const [sales, purchases, movements, recipes, nonEmptyStock] = await Promise.all([
           SaleDetail.count({ where: { productId }, transaction }),
@@ -308,19 +306,17 @@ export class CatalogService {
           throw new HttpError(409, 'No se puede cambiar la unidad porque el producto ya tiene stock o historial.');
         }
       }
-      const category = await Category.findOne({
-        where: { id: payload.categoryId, companyId: scope.companyId, localId: { [Op.not]: null }, isActive: true },
-        transaction,
-      });
-      if (!category) throw new HttpError(400, 'La categoría no pertenece a la empresa o está inactiva.');
+      const category = isRawMaterial
+        ? await this.ensureRawMaterialCategory(scope.companyId, local.id, transaction)
+        : null;
 
       await this.ensureProductNameAvailable(normalizeText(payload.name), scope.companyId, transaction, product.id);
       if (payload.sku?.trim()) {
         await this.ensureProductSkuAvailable(payload.sku.trim(), scope.companyId, transaction, product.id);
       }
 
-      product.categoryId = category.id;
-      product.supplierId = payload.supplierId;
+      product.categoryId = category?.id ?? null;
+      product.supplierId = isRawMaterial ? payload.supplierId! : null;
       product.name = payload.name.trim();
       product.nameNormalized = normalizeText(payload.name);
       product.sku = payload.sku?.trim() || null;
@@ -381,10 +377,14 @@ export class CatalogService {
     const scope = getTenantScope(user);
     const product = await this.findProductForUser(user, productId);
     if (!product.localId) throw new HttpError(409, 'No se puede reactivar un producto sin sucursal asignada.');
-    const category = await Category.findOne({
-      where: { id: product.categoryId, companyId: product.companyId, localId: { [Op.not]: null }, isActive: true },
-    });
-    if (!category) throw new HttpError(409, 'Activa primero la categoría asociada al producto.');
+    if (product.productType === ProductType.RAW_MATERIAL) {
+      const [category, supplier] = await Promise.all([
+        Category.findOne({ where: { id: product.categoryId, companyId: product.companyId, localId: { [Op.not]: null }, isActive: true } }),
+        Supplier.findOne({ where: { id: product.supplierId, companyId: product.companyId, isActive: true } }),
+      ]);
+      if (!category) throw new HttpError(409, 'Activa primero la categoría asociada al insumo.');
+      if (!supplier) throw new HttpError(409, 'Asigna un proveedor activo antes de reactivar este insumo.');
+    }
     await this.ensureProductNameAvailable(product.nameNormalized, scope.companyId, undefined, product.id);
     if (product.sku) await this.ensureProductSkuAvailable(product.sku, scope.companyId, undefined, product.id);
     await product.restore();
@@ -615,7 +615,7 @@ export class CatalogService {
 
   private validateProductInput(payload: ProductInput) {
     if (!payload.name.trim() || !payload.unit.trim()) throw new HttpError(400, 'Nombre y unidad son obligatorios.');
-    if (!payload.supplierId) throw new HttpError(400, 'Selecciona un proveedor para el producto.');
+    if (payload.productType === ProductType.RAW_MATERIAL && !payload.supplierId) throw new HttpError(400, 'Selecciona un proveedor para el insumo.');
     if (!['unidad', 'peso', 'volumen'].includes(payload.unit)) throw new HttpError(400, 'Selecciona Unidad, Peso o Volumen.');
     if (!Object.values(ProductType).includes(payload.productType)) throw new HttpError(400, 'Selecciona si es producto o materia prima.');
     if (!Number.isFinite(payload.salePrice) || payload.salePrice < 0) throw new HttpError(400, 'El precio de venta no es válido.');

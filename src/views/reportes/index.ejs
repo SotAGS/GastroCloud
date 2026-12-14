@@ -9,7 +9,7 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character
     <section class="panel-card">
       <h2 class="section-title mb-2">Reportes de la empresa</h2>
       <p class="text-light-emphasis mb-4">Elegí un reporte para consultar la información y descargarla en PDF.</p>
-      <div class="dashboard-grid">
+      <div class="report-cards-grid">
         ${reports.map((report) => `
           <a class="stat-card text-decoration-none" href="/reportes/${encodeURIComponent(report.slug)}">
             <h3>${escapeHtml(report.title)}</h3>
