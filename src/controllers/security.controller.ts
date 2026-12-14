@@ -5,6 +5,10 @@ import { HttpError } from '../utils/http-error.util';
 export class SecurityController {
   private readonly securityService = new SecurityService();
 
+  private wantsJson(req: Request): boolean {
+    return req.accepts('json') === 'json';
+  }
+
   private async renderDashboard(
     req: Request,
     res: Response,
@@ -63,9 +67,19 @@ export class SecurityController {
         },
       );
 
+      if (this.wantsJson(req)) {
+        res.status(201).json({ redirect: '/seguridad?usuario=creado' });
+        return;
+      }
       res.redirect('/seguridad?usuario=creado');
     } catch (error) {
       if (error instanceof HttpError) {
+        if (this.wantsJson(req)) {
+          const message = error.message.toLowerCase();
+          const field = message.includes('nombre de usuario') ? 'username' : message.includes('email') || message.includes('correo') ? 'email' : null;
+          res.status(error.statusCode).json({ error: error.message, field });
+          return;
+        }
         try {
           await this.renderDashboard(req, res, error.statusCode, error.message, {
             fullName: String(req.body.fullName ?? ''),
@@ -79,6 +93,11 @@ export class SecurityController {
         } catch (renderError) {
           next(renderError);
         }
+        return;
+      }
+      if (this.wantsJson(req)) {
+        console.error('No se pudo crear el usuario.', error);
+        res.status(500).json({ error: 'No se pudo crear el usuario. Intenta nuevamente; los datos siguen en el formulario.' });
         return;
       }
       next(error);

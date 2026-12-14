@@ -12,6 +12,11 @@ export const handleValidation = (req: Request, res: Response, next: NextFunction
     field: 'path' in error ? error.path : '',
     message: String(error.msg),
   }));
+  if (req.accepts('json') === 'json') {
+    res.status(400).json({ error: formErrors[0]?.message ?? 'Revisa los datos ingresados.', errors: formErrors });
+    return;
+  }
+
   const inputValues = { ...req.body } as Record<string, unknown>;
   for (const key of Object.keys(inputValues)) {
     if (/password|token|secret/i.test(key)) delete inputValues[key];

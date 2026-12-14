@@ -67,7 +67,9 @@ const permissionLabels = {
       ${typeof notice !== 'undefined' && notice ? `<div class="alert alert-success mb-3" role="status">${escapeHtml(notice)}</div>` : ''}
 
       <h3 class="section-title h5 mb-2">Crear usuario</h3>
-      <form method="post" action="/seguridad/usuarios" class="row g-2 mb-4">
+      <p class="text-light-emphasis small mb-2">Completa todos los campos. El usuario es el nombre para iniciar sesión; el email es un dato separado. Si hay un error, conservaremos lo que escribiste.</p>
+      <form method="post" action="/seguridad/usuarios" class="row g-2 mb-4" id="create-user-form" novalidate>
+        <div class="col-12"><div id="create-user-feedback" class="alert d-none mb-1" role="status" aria-live="polite"></div></div>
         <div class="col-md-3">
           <input class="form-control form-control-sm" name="fullName" placeholder="Nombre completo" value="${escapeHtml(form?.fullName ?? '')}" required />
         </div>
@@ -106,6 +108,91 @@ const permissionLabels = {
           <button class="btn btn-sm btn-light w-100" type="submit">Crear</button>
         </div>
       </form>
+
+      <script>
+        (() => {
+          const form = document.getElementById('create-user-form');
+          if (!form) return;
+          const feedback = document.getElementById('create-user-feedback');
+          const submit = form.querySelector('button[type="submit"]');
+          const showFeedback = (message, kind) => {
+            feedback.className = 'alert alert-' + (kind || 'danger') + ' mb-1';
+            feedback.textContent = message;
+          };
+          const clearFieldErrors = () => {
+            form.querySelectorAll('.create-user-field-error').forEach((node) => node.remove());
+            form.querySelectorAll('.is-invalid').forEach((field) => {
+              field.classList.remove('is-invalid');
+              field.removeAttribute('aria-invalid');
+            });
+          };
+          const markFieldError = (name, message) => {
+            const input = form.elements.namedItem(name);
+            if (!input || !input.classList) return;
+            input.classList.add('is-invalid');
+            input.setAttribute('aria-invalid', 'true');
+            const note = document.createElement('div');
+            note.className = 'invalid-feedback d-block create-user-field-error';
+            note.textContent = message;
+            input.insertAdjacentElement('afterend', note);
+          };
+          form.addEventListener('input', (event) => {
+            const field = event.target;
+            if (field.classList && field.classList.contains('is-invalid')) {
+              field.classList.remove('is-invalid');
+              field.removeAttribute('aria-invalid');
+              if (field.nextElementSibling && field.nextElementSibling.classList.contains('create-user-field-error')) field.nextElementSibling.remove();
+            }
+          });
+          form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            clearFieldErrors();
+            feedback.classList.add('d-none');
+            const missing = Array.from(form.querySelectorAll('[required]')).find((field) => !field.value.trim());
+            const invalidEmail = Array.from(form.querySelectorAll('input[type="email"]')).find((field) => field.value && !field.validity.valid);
+            const badField = missing || invalidEmail;
+            if (badField) {
+              const label = badField.placeholder || 'Este campo';
+              markFieldError(badField.name, label + ': completa un valor válido.');
+              showFeedback('Revisa el campo marcado antes de crear el usuario.');
+              badField.focus();
+              return;
+            }
+            const email = form.elements.namedItem('email');
+            const recoveryEmail = form.elements.namedItem('recoveryEmail');
+            if (email.value.trim().toLowerCase() === recoveryEmail.value.trim().toLowerCase()) {
+              markFieldError('recoveryEmail', 'El email secundario debe ser distinto del email principal.');
+              showFeedback('Revisa el campo marcado antes de crear el usuario.');
+              recoveryEmail.focus();
+              return;
+            }
+            submit.disabled = true;
+            submit.textContent = 'Guardando…';
+            try {
+              const body = new URLSearchParams();
+              new FormData(form).forEach((value, key) => body.append(key, String(value)));
+              const response = await fetch(form.action, {
+                method: 'POST',
+                headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+                body: body,
+              });
+              const result = await response.json();
+              if (!response.ok) {
+                if (result.field) markFieldError(result.field, result.error);
+                showFeedback(result.error || 'No se pudo crear el usuario. Revisa los datos e intenta nuevamente.');
+                return;
+              }
+              showFeedback('Usuario creado correctamente. Actualizando la lista…', 'success');
+              window.location.assign(result.redirect || '/seguridad?usuario=creado');
+            } catch {
+              showFeedback('No se pudo confirmar la creación. Revisa tu conexión e intenta nuevamente; los datos siguen en el formulario.');
+            } finally {
+              submit.disabled = false;
+              submit.textContent = 'Crear';
+            }
+          });
+        })();
+      </script>
 
       <h3 class="section-title h5 mb-2">Usuarios</h3>
       ${activeUsers.length ? renderUsersTable(activeUsers) : '<p class="text-light-emphasis">No hay usuarios activos.</p>'}
