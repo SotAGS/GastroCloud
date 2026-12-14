@@ -136,6 +136,7 @@ erDiagram
     uuid companyId FK
     uuid localId FK
     uuid categoryId FK
+    uuid supplierId FK
     string sku
     string name
     string productType
@@ -263,6 +264,7 @@ erDiagram
   PRODUCT ||--o{ PRODUCT_RECIPE_ITEM : producto_elaborado
   PRODUCT ||--o{ PRODUCT_RECIPE_ITEM : ingrediente
   SUPPLIER ||--o{ PURCHASE : provee
+  SUPPLIER ||--o{ PRODUCT : suministra
   USER ||--o{ PURCHASE : crea
   USER ||--o{ SALE : registra
   USER ||--o{ INVENTORY_MOVEMENT : ejecuta
@@ -348,12 +350,15 @@ sequenceDiagram
   participant Stock as StockService
   participant DB as PostgreSQL
 
-  Administrador->>Web: Registra proveedor, productos y cantidades
+  Administrador->>Web: Agrega productos de varios proveedores al carrito
   Web->>Web: Autentica, valida compras:create y rol ADMIN
-  Web->>Purchase: Crea compra para empresa y sucursal
-  Purchase->>Purchase: Comprueba proveedor y productos activos
-  Purchase->>DB: Guarda compra PENDIENTE y detalles
-  DB-->>Administrador: Muestra número y estado de compra
+  Web->>Purchase: Envía carrito para empresa y sucursal
+  Purchase->>Purchase: Comprueba proveedor activo asignado a cada producto
+  Purchase->>Purchase: Agrupa los detalles por proveedor
+  loop Cada proveedor del carrito
+    Purchase->>DB: Guarda un pedido PENDIENTE y sus detalles
+  end
+  DB-->>Administrador: Muestra los pedidos independientes creados
 
   Administrador->>Web: Indica cantidades recibidas
   Web->>Web: Valida compras:update-status y rol ADMIN
@@ -371,6 +376,7 @@ sequenceDiagram
 ## Cambios frente al diseño anterior
 
 - El dominio ahora diferencia `PRODUCT` y `RAW_MATERIAL`; las recetas registran qué materias primas consume cada producto vendido.
+- Cada producto mantiene un proveedor obligatorio; el carrito agrupa sus renglones y genera una compra independiente por proveedor.
 - Las compras permiten recepción parcial y cierre con faltante, con estados terminales explícitos.
 - Stock y movimientos se vinculan a la sucursal de la operación; las consultas y escrituras respetan el alcance de empresa.
 - Los roles tienen permisos granulares y los registros con baja lógica se conservan para consulta y recuperación.

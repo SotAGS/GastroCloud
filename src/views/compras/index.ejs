@@ -16,6 +16,7 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character
   title: 'Compras',
   body: `
     <section class="panel-card">
+      ${createdCount ? `<div class="alert alert-success" role="status">Se generaron ${createdCount} ${createdCount === 1 ? 'pedido independiente' : 'pedidos independientes'}, uno por cada proveedor.</div>` : ''}
       <div class="d-flex justify-content-between align-items-center mb-3">
         <h2 class="section-title">Compras</h2>
         ${user?.role === 'ADMIN' ? '<a href="/compras/nueva" class="btn btn-light">Nueva compra</a>' : ''}

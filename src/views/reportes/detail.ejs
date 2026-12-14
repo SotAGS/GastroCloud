@@ -1,0 +1,35 @@
+<%
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[character]));
+const params = `from=${encodeURIComponent(dateRange?.from || '')}&to=${encodeURIComponent(dateRange?.to || '')}`;
+%>
+<%- include('../layouts/app-shell', {
+  title: report.title,
+  body: `
+    <section class="panel-card">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+        <div>
+          <a href="/reportes" class="btn btn-outline-light mb-3">Volver a reportes</a>
+          <h2 class="section-title mb-2">${escapeHtml(report.title)}</h2>
+          <p class="text-light-emphasis">${escapeHtml(report.description)}</p>
+        </div>
+        <a class="btn btn-light" href="/reportes/${encodeURIComponent(reportType)}/pdf?${params}">Descargar PDF</a>
+      </div>
+      ${dateRange?.error ? `<div class="alert alert-danger" role="alert">${escapeHtml(dateRange.error)}</div>` : ''}
+      <form method="get" action="/reportes/${encodeURIComponent(reportType)}" class="date-range-filter mb-3">
+        <label>Desde <input class="form-control" type="date" name="from" value="${escapeHtml(dateRange?.from)}" /></label>
+        <label>Hasta <input class="form-control" type="date" name="to" value="${escapeHtml(dateRange?.to)}" /></label>
+        <button class="btn btn-light" type="submit">Filtrar fechas</button>
+        <a class="btn btn-outline-light" href="/reportes/${encodeURIComponent(reportType)}">Limpiar</a>
+      </form>
+      <p class="text-light-emphasis">Sin fechas seleccionadas se muestran todos los registros disponibles.</p>
+      <div class="table-responsive">
+        <table class="table table-dark table-hover">
+          <thead><tr>${report.headers.map((header) => `<th>${escapeHtml(header)}</th>`).join('')}</tr></thead>
+          <tbody>${report.rows.map((row) => `<tr>${row.map((value) => `<td>${escapeHtml(value)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${report.headers.length}">No hay datos para el período seleccionado.</td></tr>`}</tbody>
+        </table>
+      </div>
+    </section>
+  `
+}) %>

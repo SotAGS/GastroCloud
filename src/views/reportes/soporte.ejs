@@ -15,6 +15,7 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character
         <label>Hasta <input class="form-control" type="date" name="to" value="${escapeHtml(dateRange?.to)}" /></label>
         <button class="btn btn-light" type="submit">Filtrar fechas</button>
         <a class="btn btn-outline-light" href="/reportes/soporte">Limpiar</a>
+        <a class="btn btn-outline-light" href="/reportes/soporte/pdf?from=${encodeURIComponent(dateRange?.from || '')}&to=${encodeURIComponent(dateRange?.to || '')}">Descargar PDF</a>
       </form>
       <div class="table-responsive">
         <table class="table table-dark table-hover">

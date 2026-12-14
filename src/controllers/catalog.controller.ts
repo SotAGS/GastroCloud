@@ -19,13 +19,16 @@ export class CatalogController {
 
   async products(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const [products, categories, locals, rawMaterials] = await Promise.all([
+      const [products, categories, locals, rawMaterials, suppliers] = await Promise.all([
         this.catalogService.listProducts(req.session.user!),
         this.catalogService.listProductCategories(req.session.user!),
         this.catalogService.listBranches(req.session.user!),
         this.catalogService.listRawMaterials(req.session.user!),
+        this.catalogService.listActiveSuppliers(req.session.user!),
       ]);
-      res.render('catalogo/productos', { products, categories, locals, rawMaterials, user: req.session.user, error: null });
+      const requestedOrder = String(req.query.orden ?? 'codigo');
+      const orderBy = ['codigo', 'categoria', 'tipo'].includes(requestedOrder) ? requestedOrder : 'codigo';
+      res.render('catalogo/productos', { products, categories, locals, rawMaterials, suppliers, orderBy, user: req.session.user, error: null });
     } catch (error) {
       next(error);
     }
@@ -36,6 +39,7 @@ export class CatalogController {
       await this.catalogService.createProduct(req.session.user!, {
         localId: String(req.body.localId ?? ''),
         categoryId: String(req.body.categoryId ?? ''),
+        supplierId: String(req.body.supplierId ?? ''),
         name: String(req.body.name ?? ''),
         sku: String(req.body.sku ?? ''),
         description: String(req.body.description ?? ''),
@@ -56,6 +60,7 @@ export class CatalogController {
       await this.catalogService.updateProduct(req.session.user!, String(req.params.id), {
         localId: String(req.body.localId ?? ''),
         categoryId: String(req.body.categoryId ?? ''),
+        supplierId: String(req.body.supplierId ?? ''),
         name: String(req.body.name ?? ''),
         sku: String(req.body.sku ?? ''),
         description: String(req.body.description ?? ''),

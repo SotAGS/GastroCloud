@@ -11,6 +11,7 @@ import { getTenantScope } from '../utils/tenant-scope.util';
 interface ProductInput {
   localId: string;
   categoryId: string;
+  supplierId: string;
   name: string;
   sku?: string;
   description?: string;
@@ -51,6 +52,7 @@ export class CatalogService {
       paranoid: false,
       include: [
         { model: Category },
+        { model: Supplier, required: false },
         { association: 'stocks', where: { localId: user.localId }, required: false },
       ],
       order: [['name', 'ASC']],
@@ -103,6 +105,14 @@ export class CatalogService {
     });
   }
 
+  async listActiveSuppliers(user: AuthUser) {
+    const scope = getTenantScope(user);
+    return Supplier.findAll({
+      where: { companyId: scope.companyId, isActive: true },
+      order: [['businessName', 'ASC']],
+    });
+  }
+
   async listBranches(user: AuthUser) {
     const scope = getTenantScope(user);
     return Local.findAll({
@@ -121,7 +131,8 @@ export class CatalogService {
     const [suppliers, products] = await Promise.all([
       Supplier.findAll({ where: { companyId: scope.companyId, isActive: true }, order: [['businessName', 'ASC']] }),
       Product.findAll({
-        where: { companyId: scope.companyId, localId: { [Op.not]: null }, isActive: true },
+        where: { companyId: scope.companyId, localId: user.localId, isActive: true },
+        include: [{ model: Supplier, where: { companyId: scope.companyId, isActive: true }, required: true }],
         order: [['name', 'ASC']],
       }),
     ]);
@@ -200,14 +211,14 @@ export class CatalogService {
 
   async createProduct(user: AuthUser, payload: ProductInput) {
     const scope = getTenantScope(user);
+    this.validateProductInput(payload);
     const local = await this.findLocal(payload.localId, scope.companyId, scope.localId);
     const category = await Category.findOne({
       where: { id: payload.categoryId, companyId: scope.companyId, localId: { [Op.not]: null }, isActive: true },
     });
     if (!category) throw new HttpError(400, 'La categoría no pertenece a la empresa o está inactiva.');
-    this.validateProductInput(payload);
-
     return sequelize.transaction(async (transaction) => {
+      await this.ensureProductSupplier(payload.supplierId, scope.companyId, transaction);
       await this.ensureProductNameAvailable(normalizeText(payload.name), scope.companyId, transaction);
       if (payload.sku?.trim()) await this.ensureProductSkuAvailable(payload.sku.trim(), scope.companyId, transaction);
 
@@ -216,6 +227,7 @@ export class CatalogService {
           companyId: scope.companyId,
           localId: local.id,
           categoryId: category.id,
+          supplierId: payload.supplierId,
           name: payload.name.trim(),
           nameNormalized: normalizeText(payload.name),
           sku: payload.sku?.trim() || null,
@@ -273,6 +285,7 @@ export class CatalogService {
         lock: transaction.LOCK.UPDATE,
       });
       if (!product) throw new HttpError(404, 'Producto no encontrado en la empresa.');
+      await this.ensureProductSupplier(payload.supplierId, scope.companyId, transaction);
       if (product.unit !== payload.unit) {
         const [sales, purchases, movements, recipes, nonEmptyStock] = await Promise.all([
           SaleDetail.count({ where: { productId }, transaction }),
@@ -297,6 +310,7 @@ export class CatalogService {
       }
 
       product.categoryId = category.id;
+      product.supplierId = payload.supplierId;
       product.name = payload.name.trim();
       product.nameNormalized = normalizeText(payload.name);
       product.sku = payload.sku?.trim() || null;
@@ -591,6 +605,7 @@ export class CatalogService {
 
   private validateProductInput(payload: ProductInput) {
     if (!payload.name.trim() || !payload.unit.trim()) throw new HttpError(400, 'Nombre y unidad son obligatorios.');
+    if (!payload.supplierId) throw new HttpError(400, 'Selecciona un proveedor para el producto.');
     if (!['unidad', 'peso', 'volumen'].includes(payload.unit)) throw new HttpError(400, 'Selecciona Unidad, Peso o Volumen.');
     if (!Object.values(ProductType).includes(payload.productType)) throw new HttpError(400, 'Selecciona si es producto o materia prima.');
     if (!Number.isFinite(payload.salePrice) || payload.salePrice < 0) throw new HttpError(400, 'El precio de venta no es válido.');
@@ -603,6 +618,11 @@ export class CatalogService {
     ) {
       throw new HttpError(400, 'El stock no puede ser negativo.');
     }
+  }
+
+  private async ensureProductSupplier(supplierId: string, companyId: string, transaction?: Transaction): Promise<void> {
+    const supplier = await Supplier.findOne({ where: { id: supplierId, companyId, isActive: true }, transaction });
+    if (!supplier) throw new HttpError(400, 'Selecciona un proveedor activo de esta empresa.');
   }
 
   private async replaceProductRecipe(companyId: string, product: Product, payload: ProductInput, transaction: Transaction): Promise<void> {

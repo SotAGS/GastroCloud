@@ -1,5 +1,6 @@
 import { Table, Model, Column, DataType, HasMany, ForeignKey, BelongsTo } from 'sequelize-typescript';
 import { Purchase } from './purchase.model';
+import { Product } from './product.model';
 import { Company } from './company.model';
 
 @Table({
@@ -42,6 +43,9 @@ export class Supplier extends Model {
 
   @HasMany(() => Purchase)
   declare purchases: Purchase[];
+
+  @HasMany(() => Product)
+  declare products: Product[];
 
   @BelongsTo(() => Company)
   declare company: Company | null;

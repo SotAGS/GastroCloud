@@ -2,9 +2,8 @@ import { Transaction } from 'sequelize';
 import { sequelize } from '../config/database.config';
 import { PurchaseStatus } from '../enums/purchase-status.enum';
 import { CreatePurchaseDto } from '../interfaces/dto.interface';
-import { ProductRepository } from '../repositories/product.repository';
+import { Product, Purchase, Supplier } from '../models';
 import { PurchaseRepository } from '../repositories/purchase.repository';
-import { SupplierRepository } from '../repositories/supplier.repository';
 import { HttpError } from '../utils/http-error.util';
 import { generatePurchaseNumber } from '../utils/string.util';
 import { StockService } from './stock.service';
@@ -14,8 +13,6 @@ import { getPurchaseState } from '../states/purchase/purchase-state.factory';
 import { DateRangeFilter } from '../utils/date-range.util';
 
 export class PurchaseService {
-  private readonly supplierRepository = new SupplierRepository();
-  private readonly productRepository = new ProductRepository();
   private readonly purchaseRepository = new PurchaseRepository();
   private readonly stockService = new StockService();
 
@@ -31,33 +28,68 @@ export class PurchaseService {
     return purchase;
   }
 
-  async createPurchase(payload: CreatePurchaseDto, user: AuthUser) {
+  async createPurchasesFromCart(payload: Omit<CreatePurchaseDto, 'supplierId'>, user: AuthUser) {
     const scope = getTenantScope(user);
     const localId = user.localId;
     if (!localId) {
       throw new HttpError(403, 'La cuenta no tiene una sucursal asignada para registrar compras.');
     }
 
-    await this.validateCreatePayload(payload, scope.companyId);
-
-    const subtotal = payload.details.reduce((sum, item) => sum + item.quantity * item.unitCost, 0);
+    if (!payload.details?.length) throw new HttpError(400, 'El carrito debe incluir al menos un producto.');
+    if (payload.details.some((item) => !Number.isFinite(Number(item.quantity)) || Number(item.quantity) <= 0 || !Number.isFinite(Number(item.unitCost)) || Number(item.unitCost) < 0)) {
+      throw new HttpError(400, 'Revisa las cantidades y los costos del carrito.');
+    }
 
     return sequelize.transaction(async (transaction) => {
-      const purchase = await this.purchaseRepository.createWithDetails(
-        payload,
-        user.id,
-        scope.companyId,
-        localId,
-        generatePurchaseNumber(),
-        Number(subtotal.toFixed(2)),
+      const productIds = [...new Set(payload.details.map((item) => item.productId))];
+      const products = await Product.findAll({
+        where: { id: productIds, companyId: scope.companyId, localId, isActive: true },
+        include: [{ model: Supplier, where: { companyId: scope.companyId, isActive: true }, required: true }],
         transaction,
-      );
-
-      const completePurchase = await this.purchaseRepository.findByIdWithDetails(purchase.id, scope, transaction);
-      if (!completePurchase) {
-        throw new HttpError(500, 'No fue posible recuperar la compra creada');
+      });
+      if (products.length !== productIds.length) {
+        throw new HttpError(400, 'Hay productos inactivos, sin proveedor activo o asignados a otra sucursal. Corrige el catálogo antes de comprar.');
       }
-      return completePurchase;
+
+      const productById = new Map(products.map((product) => [product.id, product]));
+      const groups = new Map<string, { supplierName: string; details: CreatePurchaseDto['details'] }>();
+      for (const detail of payload.details) {
+        const product = productById.get(detail.productId);
+        const supplier = product?.supplier;
+        if (!product || !supplier) throw new HttpError(400, 'Cada producto del carrito debe tener un proveedor activo.');
+        const group = groups.get(supplier.id) ?? { supplierName: supplier.businessName, details: [] };
+        group.details.push({
+          productId: detail.productId,
+          quantity: Number(detail.quantity),
+          unitCost: Number(detail.unitCost),
+        });
+        groups.set(supplier.id, group);
+      }
+
+      const createdPurchases: Purchase[] = [];
+      const orderedGroups = [...groups.entries()].sort((left, right) => left[1].supplierName.localeCompare(right[1].supplierName, 'es'));
+      for (const [supplierId, group] of orderedGroups) {
+        const purchasePayload: CreatePurchaseDto = {
+          supplierId,
+          purchaseDate: payload.purchaseDate,
+          observations: payload.observations,
+          details: group.details,
+        };
+        const subtotal = group.details.reduce((sum, item) => sum + item.quantity * item.unitCost, 0);
+        const purchase = await this.purchaseRepository.createWithDetails(
+          purchasePayload,
+          user.id,
+          scope.companyId,
+          localId,
+          generatePurchaseNumber(),
+          Number(subtotal.toFixed(2)),
+          transaction,
+        );
+        const completePurchase = await this.purchaseRepository.findByIdWithDetails(purchase.id, scope, transaction);
+        if (!completePurchase) throw new HttpError(500, 'No fue posible recuperar una compra creada.');
+        createdPurchases.push(completePurchase);
+      }
+      return createdPurchases;
     });
   }
 
@@ -175,25 +207,4 @@ export class PurchaseService {
     });
   }
 
-  private async validateCreatePayload(payload: CreatePurchaseDto, companyId: string): Promise<void> {
-    const supplier = await this.supplierRepository.findActiveById(payload.supplierId, companyId);
-    if (!supplier) {
-      throw new HttpError(404, 'Proveedor inexistente o inactivo');
-    }
-
-    if (!payload.details || payload.details.length === 0) {
-      throw new HttpError(400, 'La compra debe incluir al menos un detalle');
-    }
-
-    const hasInvalidDetail = payload.details.some((item) => item.quantity <= 0 || item.unitCost < 0);
-    if (hasInvalidDetail) {
-      throw new HttpError(400, 'Hay lineas de detalle con valores invalidos');
-    }
-
-    const productIds = [...new Set(payload.details.map((item) => item.productId))];
-    const count = await this.productRepository.countActiveByIds(productIds, companyId);
-    if (count !== productIds.length) {
-      throw new HttpError(404, 'Uno o mas productos no existen o estan inactivos');
-    }
-  }
 }

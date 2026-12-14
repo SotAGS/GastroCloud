@@ -143,7 +143,7 @@ test('GERENTE y CONTADOR tienen permisos diferenciados y limitados', () => {
   assert.equal(accountantPermissions.includes('seguridad:manage-users'), false);
 });
 
-test('el menú muestra solo rutas permitidas por rol y plan', async () => {
+test('el menú muestra permisos del rol y conserva el acceso total del administrador', async () => {
     async function menu(user, supportMode = false, isProduction = false) {
       const req = { session: { user } };
       const res = { locals: {} };
@@ -151,7 +151,7 @@ test('el menú muestra solo rutas permitidas por rol y plan', async () => {
       await loadNavigationPermissions(req, res, (error) => { nextError = error; });
       if (nextError) throw nextError;
       return ejs.renderFile(path.join(__dirname, '..', 'src', 'views', 'partials', 'sidebar.ejs'), {
-        user, supportMode, isProduction, canNavigate: res.locals.canNavigate,
+        user, supportMode, supportCompanyName: null, isProduction, canNavigate: res.locals.canNavigate,
       });
     }
 
@@ -174,7 +174,7 @@ test('el menú muestra solo rutas permitidas por rol y plan', async () => {
 
     const adminProduction = await menu({ role: 'ADMIN', permissions: [], subscriptionPlan: 'FREEMIUM' }, false, true);
     assert.match(adminProduction, /href="\/seguridad\/usuarios"/);
-    assert.doesNotMatch(adminProduction, /href="\/compras"/);
+    assert.match(adminProduction, /href="\/compras"/);
     assert.match(adminProduction, /href="\/planes"/);
 
     const support = await menu({ role: 'ADMIN', permissions: [], subscriptionPlan: 'FREEMIUM' }, true);

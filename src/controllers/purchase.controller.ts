@@ -13,7 +13,9 @@ export class PurchaseController {
     try {
       const dateRange = parseDateRange(req.query.from, req.query.to);
       const purchases = await this.purchaseService.listPurchases(req.session.user!, dateRange);
-      res.render('compras/index', { purchases, user: req.session.user, dateRange });
+      const rawCreatedCount = Number(req.query.creadas);
+      const createdCount = Number.isInteger(rawCreatedCount) && rawCreatedCount > 0 && rawCreatedCount <= 100 ? rawCreatedCount : 0;
+      res.render('compras/index', { purchases, user: req.session.user, dateRange, createdCount });
     } catch (error) {
       next(error);
     }
@@ -30,8 +32,8 @@ export class PurchaseController {
 
   async create(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const purchase = await this.purchaseService.createPurchase(req.body, req.session.user!);
-      res.redirect(`/compras/${purchase.id}`);
+      const purchases = await this.purchaseService.createPurchasesFromCart(req.body, req.session.user!);
+      res.redirect(`/compras?creadas=${purchases.length}`);
     } catch (error) {
       next(error);
     }

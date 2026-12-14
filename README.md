@@ -192,6 +192,10 @@ Antes de desplegar esta versión sobre una base existente, realiza un respaldo y
 
 Antes de desplegar esta versión, aplica `scripts\migrations\012_metric_product_units.sql`. Convierte cantidades de gramos a kg y de ml a L en stock, compras, ventas, movimientos y recetas, y ajusta precios unitarios para conservar los importes históricos. En la pantalla, cantidades menores a 1 kg se muestran en gramos y menores a 1 L en ml; para ingresar valores se usan kg y L.
 
+### Proveedor obligatorio y carrito de compras
+
+Antes de desplegar esta versión sobre una base existente, aplica `scripts\migrations\013_product_suppliers.sql`. Asocia cada producto usando este orden: proveedor más frecuente en compras anteriores, proveedor único activo, coincidencia exacta del nombre del proveedor dentro del nombre del producto. Si hay varios proveedores y ninguno de esos criterios resuelve la asignación, crea un proveedor inactivo `Pendiente de asignar`; reasigna esos productos desde el catálogo antes de incluirlos en compras. Al confirmar un carrito, la aplicación crea una compra independiente por proveedor.
+
 ### Backups de empresa
 
 Antes de habilitar la sección Backups en una base existente, aplica `scripts\migrations\010_company_backups.sql` a PostgreSQL. Los backups almacenan únicamente los datos operativos de su empresa; el borrado conserva empresas, sucursales, usuarios, roles y auditoría. La opción de borrar genera antes un backup automático.

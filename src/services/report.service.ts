@@ -6,8 +6,215 @@ import { InventoryMovement, Local, Product, Sale, Stock } from '../models';
 import { sequelize } from '../config/database.config';
 import { getTenantScope } from '../utils/tenant-scope.util';
 import { DateRangeFilter, timestampDateWhere } from '../utils/date-range.util';
+import { formatProductQuantity } from '../utils/quantity-format.util';
+import { HttpError } from '../utils/http-error.util';
+
+export interface ReportTable {
+  title: string;
+  description: string;
+  headers: string[];
+  rows: string[][];
+}
 
 export class ReportService {
+  async getNamedReport(user: AuthUser, reportType: string, dateRange: DateRangeFilter): Promise<ReportTable> {
+    const report = await this.getCompanyReport(user, dateRange);
+    const money = (value: number) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(value);
+    const quantity = (value: number | string, unit?: string) => formatProductQuantity(value, unit);
+
+    switch (reportType) {
+      case 'ventas-sucursal':
+        return {
+          title: 'Ventas por sucursal',
+          description: 'Importe y cantidad de ventas confirmadas de cada sucursal.',
+          headers: ['Sucursal', 'Importe vendido', 'Ventas'],
+          rows: report.salesByLocal.map((row) => [row.name, money(row.total), String(row.count)]),
+        };
+      case 'ventas-mensuales':
+        return {
+          title: 'Ventas por mes',
+          description: 'Ventas agrupadas por mes dentro del rango seleccionado.',
+          headers: ['Mes', 'Importe vendido', 'Ventas'],
+          rows: report.monthlySales.map((row) => [row.month, money(row.total), String(row.count)]),
+        };
+      case 'productos-mas-vendidos':
+        return {
+          title: 'Productos más vendidos',
+          description: 'Los diez productos con mayor cantidad vendida en el rango seleccionado.',
+          headers: ['Producto', 'Cantidad', 'Importe'],
+          rows: report.bestSellingProducts.map((row) => [row.name, quantity(row.quantity, row.unit), money(row.total)]),
+        };
+      case 'ventas-recientes':
+        return {
+          title: 'Ventas del período',
+          description: 'Hasta 15 ventas más recientes dentro del rango seleccionado.',
+          headers: ['Número', 'Sucursal', 'Fecha', 'Estado', 'Total'],
+          rows: report.recentSales.map((sale) => [
+            sale.saleNumber,
+            sale.local?.name || '—',
+            new Date(sale.soldAt).toLocaleString('es-AR'),
+            sale.status === 'CANCELLED' ? 'Anulada' : 'Completada',
+            money(Number(sale.total)),
+          ]),
+        };
+      case 'compras-proveedor': {
+        const scope = getTenantScope(user);
+        const purchaseDateSql = [
+          dateRange.from ? 'AND p.purchase_date >= :dateFrom' : '',
+          dateRange.to ? 'AND p.purchase_date <= :dateTo' : '',
+          scope.localId ? 'AND p.local_id = :localId' : '',
+        ].filter(Boolean).join('\n');
+        const rows = await sequelize.query<{ supplier: string; orders: string; received: string }>(
+          `SELECT s.business_name AS supplier,
+                  count(DISTINCT p.id)::text AS orders,
+                  COALESCE(sum(pd.received_quantity * pd.unit_cost), 0)::text AS received
+           FROM purchase p
+           JOIN supplier s ON s.id = p.supplier_id AND s.company_id = p.company_id
+           LEFT JOIN purchase_detail pd ON pd.purchase_id = p.id
+           WHERE p.company_id = :companyId ${purchaseDateSql}
+           GROUP BY s.id, s.business_name
+           ORDER BY sum(pd.received_quantity * pd.unit_cost) DESC NULLS LAST, s.business_name ASC`,
+          {
+            replacements: {
+              companyId: scope.companyId,
+              ...(dateRange.from ? { dateFrom: dateRange.from } : {}),
+              ...(dateRange.to ? { dateTo: dateRange.to } : {}),
+              ...(scope.localId ? { localId: scope.localId } : {}),
+            },
+            type: QueryTypes.SELECT,
+          },
+        );
+        return {
+          title: 'Compras por proveedor',
+          description: 'Pedidos realizados a cada proveedor e importe de lo recibido en el período.',
+          headers: ['Proveedor', 'Pedidos', 'Importe recibido'],
+          rows: rows.map((row) => [row.supplier, row.orders, money(Number(row.received))]),
+        };
+      }
+      case 'stock-periodo':
+      case 'stock-bajo': {
+        const rows = await this.getStockAtPeriod(user, dateRange);
+        const selected = reportType === 'stock-bajo'
+          ? rows.filter((row) => row.closingQuantity <= row.minimumQuantity)
+          : rows;
+        return reportType === 'stock-bajo'
+          ? {
+              title: 'Stock bajo o en mínimo',
+              description: 'Productos cuyo stock al cierre del período está en el mínimo o por debajo.',
+              headers: ['Sucursal', 'Producto', 'Disponible al cierre', 'Mínimo'],
+              rows: selected.map((row) => [row.local, row.product, quantity(row.closingQuantity, row.unit), quantity(row.minimumQuantity, row.unit)]),
+            }
+          : {
+              title: 'Existencias por sucursal',
+              description: 'Stock al inicio y al cierre del período, calculado desde los movimientos registrados.',
+              headers: ['Sucursal', 'Producto', 'Stock inicial', 'Entradas/salidas netas', 'Stock final'],
+              rows: selected.map((row) => [row.local, row.product, quantity(row.openingQuantity, row.unit), quantity(row.change, row.unit), quantity(row.closingQuantity, row.unit)]),
+            };
+      }
+      case 'movimientos-stock': {
+        const scope = getTenantScope(user);
+        const filters = [
+          dateRange.startAt ? 'AND m.movement_date >= :startAt' : '',
+          dateRange.endExclusive ? 'AND m.movement_date < :endExclusive' : '',
+          scope.localId ? 'AND l.id = :localId' : '',
+        ].filter(Boolean).join('\n');
+        const rows = await sequelize.query<{
+          date: Date; local: string; product: string; unit: string; movementType: string; originType: string; quantity: string;
+        }>(
+          `SELECT m.movement_date AS date, l.name AS local, p.name AS product, p.unit,
+                  m.movement_type AS "movementType", m.origin_type AS "originType", m.quantity::text AS quantity
+           FROM inventory_movement m
+           JOIN product p ON p.id = m.product_id
+           JOIN stock st ON st.id = m.stock_id
+           JOIN local l ON l.id = st.local_id
+           WHERE p.company_id = :companyId ${filters}
+           ORDER BY m.movement_date DESC, m.created_at DESC
+           LIMIT 2000`,
+          {
+            replacements: {
+              companyId: scope.companyId,
+              ...(dateRange.startAt ? { startAt: dateRange.startAt } : {}),
+              ...(dateRange.endExclusive ? { endExclusive: dateRange.endExclusive } : {}),
+              ...(scope.localId ? { localId: scope.localId } : {}),
+            },
+            type: QueryTypes.SELECT,
+          },
+        );
+        return {
+          title: 'Movimientos de stock',
+          description: 'Entradas, salidas y ajustes de inventario registrados en el período (máximo 2.000 filas).',
+          headers: ['Fecha', 'Sucursal', 'Producto', 'Movimiento', 'Origen', 'Cantidad'],
+          rows: rows.map((row) => [
+            new Date(row.date).toLocaleString('es-AR'), row.local, row.product,
+            row.movementType === 'ENTRADA' ? 'Entrada' : row.movementType === 'SALIDA' ? 'Salida' : 'Ajuste',
+            row.originType === 'COMPRA' ? 'Compra' : row.originType === 'VENTA' ? 'Venta' : 'Ajuste manual',
+            quantity(row.quantity, row.unit),
+          ]),
+        };
+      }
+      default:
+        throw new HttpError(404, 'El reporte solicitado no existe.');
+    }
+  }
+
+  private async getStockAtPeriod(user: AuthUser, dateRange: DateRangeFilter) {
+    const scope = getTenantScope(user);
+    const localFilter = scope.localId ? 'AND l.id = :localId' : '';
+    const openingJoin = dateRange.startAt
+      ? `LEFT JOIN LATERAL (
+           SELECT m.new_quantity FROM inventory_movement m
+           WHERE m.stock_id = st.id AND m.movement_date < :startAt
+           ORDER BY m.movement_date DESC, m.created_at DESC, m.id DESC LIMIT 1
+         ) opening ON true`
+      : '';
+    const closingJoin = dateRange.endExclusive
+      ? `LEFT JOIN LATERAL (
+           SELECT m.new_quantity FROM inventory_movement m
+           WHERE m.stock_id = st.id AND m.movement_date < :endExclusive
+           ORDER BY m.movement_date DESC, m.created_at DESC, m.id DESC LIMIT 1
+         ) closing ON true`
+      : '';
+    const openingValue = dateRange.startAt ? 'COALESCE(opening.new_quantity, 0)' : '0';
+    const closingValue = dateRange.endExclusive ? 'COALESCE(closing.new_quantity, 0)' : 'st.current_quantity';
+    const rows = await sequelize.query<{
+      local: string; product: string; unit: string; minimum: string; opening: string; closing: string;
+    }>(
+      `SELECT l.name AS local, p.name AS product, p.unit,
+              st.minimum_quantity::text AS minimum,
+              (${openingValue})::text AS opening,
+              (${closingValue})::text AS closing
+       FROM stock st
+       JOIN product p ON p.id = st.product_id
+       JOIN local l ON l.id = st.local_id
+       ${openingJoin}
+       ${closingJoin}
+       WHERE p.company_id = :companyId ${localFilter}
+       ORDER BY l.name ASC, p.name ASC`,
+      {
+        replacements: {
+          companyId: scope.companyId,
+          ...(dateRange.startAt ? { startAt: dateRange.startAt } : {}),
+          ...(dateRange.endExclusive ? { endExclusive: dateRange.endExclusive } : {}),
+          ...(scope.localId ? { localId: scope.localId } : {}),
+        },
+        type: QueryTypes.SELECT,
+      },
+    );
+    return rows.map((row) => {
+      const openingQuantity = Number(row.opening);
+      const closingQuantity = Number(row.closing);
+      return {
+        local: row.local,
+        product: row.product,
+        unit: row.unit,
+        minimumQuantity: Number(row.minimum),
+        openingQuantity,
+        closingQuantity,
+        change: closingQuantity - openingQuantity,
+      };
+    });
+  }
+
   async getCompanyReport(user: AuthUser, dateRange: DateRangeFilter) {
     const { companyId } = getTenantScope(user);
     const saleDateWhere = timestampDateWhere(dateRange, 'soldAt');

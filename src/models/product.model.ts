@@ -14,6 +14,7 @@ import { PurchaseDetail } from './purchase-detail.model';
 import { InventoryMovement } from './inventory-movement.model';
 import { Company } from './company.model';
 import { Local } from './local.model';
+import { Supplier } from './supplier.model';
 import { ProductType } from '../enums/product-type.enum';
 
 @Table({
@@ -35,6 +36,10 @@ export class Product extends Model {
   @ForeignKey(() => Category)
   @Column({ type: DataType.UUID, allowNull: false })
   declare categoryId: string;
+
+  @ForeignKey(() => Supplier)
+  @Column({ type: DataType.UUID, allowNull: false })
+  declare supplierId: string;
 
   @ForeignKey(() => Company)
   @Column({ type: DataType.UUID, allowNull: true })
@@ -70,6 +75,9 @@ export class Product extends Model {
 
   @BelongsTo(() => Category)
   declare category: Category;
+
+  @BelongsTo(() => Supplier)
+  declare supplier: Supplier;
 
   @BelongsTo(() => Company)
   declare company: Company | null;

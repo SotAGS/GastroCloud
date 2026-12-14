@@ -2,6 +2,9 @@
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[character]));
+const viewSuppliers = typeof suppliers === 'undefined' ? [] : suppliers;
+const viewRawMaterials = typeof rawMaterials === 'undefined' ? [] : rawMaterials;
+const selectedOrder = typeof orderBy === 'undefined' ? 'codigo' : orderBy;
 const productLabel = (product) => product.sku ? `${product.sku} - ${product.name}` : product.name;
 const localOptions = (selectedId) => (locals || []).map((local) =>
   `<option value="${escapeHtml(local.id)}" ${local.id === selectedId ? 'selected' : ''}>${escapeHtml(local.name)}</option>`
@@ -13,7 +16,16 @@ const categoryOptions = (selectedId, activeOnly) => (categories || [])
 const activeCategoryOptions = (categories || []).filter((category) => category.isActive)
   .map((category) => `<option value="${escapeHtml(category.id)}">${escapeHtml(category.name)} (${escapeHtml(category.local?.name || '')})</option>`)
   .join('');
-const rawMaterialOptions = (rawMaterials || []).map((item) =>
+const supplierOptions = (selectedId = '') => {
+  const isCurrentSupplierAvailable = viewSuppliers.some((supplier) => supplier.id === selectedId);
+  const placeholder = isCurrentSupplierAvailable
+    ? '<option value="">Seleccionar proveedor</option>'
+    : '<option value="" selected>El proveedor actual no está activo; selecciona uno</option>';
+  return placeholder + viewSuppliers.map((supplier) =>
+    `<option value="${escapeHtml(supplier.id)}" ${supplier.id === selectedId ? 'selected' : ''}>${escapeHtml(supplier.businessName)}</option>`
+  ).join('');
+};
+const rawMaterialOptions = viewRawMaterials.map((item) =>
   `<option value="${escapeHtml(item.id)}" data-unit="${escapeHtml(formatProductUnit(item.unit))}">${escapeHtml(item.sku ? `${item.sku} - ` : '')}${escapeHtml(item.name)} (${escapeHtml(formatProductUnit(item.unit))} · ${escapeHtml(item.local?.name || 'sucursal')})</option>`
 ).join('');
 const normalizeUnit = (unit = '') => {
@@ -31,11 +43,22 @@ const unitOptions = (selected = 'unidad') => {
     ${!['unidad', 'peso', 'volumen'].includes(canonical) ? `<option value="${escapeHtml(selected)}" selected>${escapeHtml(selected)} (actual)</option>` : ''}
   `;
 };
-const activeProducts = (products || []).filter((product) => product.isActive);
-const inactiveProducts = (products || []).filter((product) => !product.isActive);
+const sortBy = ['codigo', 'categoria', 'tipo'].includes(selectedOrder) ? selectedOrder : 'codigo';
+const sortedProducts = [...(products || [])].sort((left, right) => {
+  if (sortBy === 'categoria') {
+    return String(left.category?.name || '').localeCompare(String(right.category?.name || ''), 'es') || left.name.localeCompare(right.name, 'es');
+  }
+  if (sortBy === 'tipo') {
+    const typeOrder = (product) => product.productType === 'RAW_MATERIAL' ? 0 : 1;
+    return typeOrder(left) - typeOrder(right) || left.name.localeCompare(right.name, 'es');
+  }
+  return String(left.sku || '').localeCompare(String(right.sku || ''), 'es', { numeric: true }) || left.name.localeCompare(right.name, 'es');
+});
+const activeProducts = sortedProducts.filter((product) => product.isActive);
+const inactiveProducts = sortedProducts.filter((product) => !product.isActive);
 const renderProductTable = (items) => !items.length ? '<p class="text-light-emphasis">No hay productos en esta lista.</p>' : `
   <div class="table-responsive"><table class="table table-dark table-hover align-middle">
-    <thead><tr><th>Código - Producto</th><th>Tipo</th><th>Categoría</th><th>Precio</th><th>Stock de mi sucursal</th><th>Estado</th><th>Acciones</th></tr></thead>
+    <thead><tr><th>Código - Producto</th><th>Tipo</th><th>Categoría</th><th>Proveedor</th><th>Precio</th><th>Stock de mi sucursal</th><th>Estado</th><th>Acciones</th></tr></thead>
     <tbody>${items.map((product) => {
       const stock = (product.stocks || []).find((item) => item.localId === user.localId);
       const id = escapeHtml(product.id);
@@ -46,6 +69,7 @@ const renderProductTable = (items) => !items.length ? '<p class="text-light-emph
           <td>${escapeHtml(product.sku ? `${product.sku} - ${product.name}` : product.name)}</td>
           <td>${product.productType === 'RAW_MATERIAL' ? 'Materia prima' : 'Producto para vender'}</td>
           <td>${escapeHtml(product.category?.name || '—')}</td>
+          <td>${escapeHtml(product.supplier?.businessName || 'Proveedor pendiente de asignación')}${product.supplier && !product.supplier.isActive ? ' (inactivo)' : ''}</td>
           <td>$ ${Number(product.salePrice).toFixed(2)} / ${escapeHtml(unitLabel)}</td>
           <td>${formatProductQuantity(stock?.currentQuantity || 0, product.unit)}</td>
           <td><span class="status-pill">${product.isActive ? 'Activo' : 'Dado de baja'}</span></td>
@@ -57,6 +81,7 @@ const renderProductTable = (items) => !items.length ? '<p class="text-light-emph
                 <input type="hidden" name="localId" value="${escapeHtml(user.localId)}" />
                 <input type="hidden" name="noAdditionalIngredients" value="on" />
                 <div class="col-md-4"><label class="form-label">Categoría</label><select class="form-select" name="categoryId" required>${productCategories}</select></div>
+                <div class="col-md-4"><label class="form-label">Proveedor</label><select class="form-select" name="supplierId" required>${supplierOptions(product.supplierId)}</select></div>
                 <div class="col-md-4"><label class="form-label">Nombre</label><input class="form-control" name="name" value="${escapeHtml(product.name)}" maxlength="120" required /></div>
                 <div class="col-md-4"><label class="form-label">Código SKU</label><input class="form-control" name="sku" value="${escapeHtml(product.sku || '')}" maxlength="40" /></div>
                 <div class="col-md-4"><label class="form-label">Tipo</label><select class="form-select" name="productType" required><option value="PRODUCT" ${product.productType !== 'RAW_MATERIAL' ? 'selected' : ''}>Producto para vender</option><option value="RAW_MATERIAL" ${product.productType === 'RAW_MATERIAL' ? 'selected' : ''}>Materia prima</option></select></div>
@@ -92,11 +117,12 @@ const renderProductTable = (items) => !items.length ? '<p class="text-light-emph
       </div>
       <h3 class="section-title h5">Nuevo producto</h3>
       ${
-        locals.length && categories.some((category) => category.isActive)
+        locals.length && categories.some((category) => category.isActive) && viewSuppliers.length
           ? `
             <form method="post" action="/catalogo/productos" class="row g-2 align-items-end mb-4">
               <div class="col-md-3"><label class="form-label">Sucursal del stock inicial</label><select class="form-select" name="localId" required>${localOptions(user?.localId || locals[0].id)}</select></div>
               <div class="col-md-3"><label class="form-label">Categoría</label><select class="form-select" name="categoryId" id="new-product-category" required><option value="">Seleccionar</option>${activeCategoryOptions}</select></div>
+              <div class="col-md-3"><label class="form-label">Proveedor</label><select class="form-select" name="supplierId" required>${supplierOptions()}</select></div>
               <div class="col-md-3"><label class="form-label">Nombre</label><input class="form-control" name="name" maxlength="120" required /></div>
               <div class="col-md-3"><label class="form-label">Código SKU</label><input class="form-control" name="sku" maxlength="40" /></div>
               <div class="col-md-3"><label class="form-label">Tipo</label><select class="form-select" name="productType" id="new-product-type" required><option value="PRODUCT">Producto para vender</option><option value="RAW_MATERIAL">Materia prima</option></select></div>
@@ -109,13 +135,23 @@ const renderProductTable = (items) => !items.length ? '<p class="text-light-emph
                 <div id="new-product-recipe-lines" hidden></div>
                 <template id="new-product-recipe-template"><div class="row g-2 align-items-end mb-2 recipe-line"><div class="col-md-6"><label class="form-label">Materia prima</label><select class="form-select" name="recipeItems[__INDEX__][ingredientProductId]" disabled><option value="">Seleccionar materia prima</option>${rawMaterialOptions}</select></div><div class="col-md-3"><label class="form-label">Cantidad por producto vendido (<span data-recipe-unit>unidad</span>)</label><input class="form-control" type="number" name="recipeItems[__INDEX__][quantity]" min="0.001" step="0.001" disabled /><small class="text-light-emphasis">Peso en kg; volumen en L.</small></div><div class="col-md-2"><button class="btn btn-outline-danger remove-recipe-line" type="button">Quitar</button></div></div></template>
                 <div id="new-product-recipe-actions" hidden><button class="btn btn-sm btn-outline-light" id="add-recipe-line" type="button">Agregar materia prima</button></div>
-                ${rawMaterialOptions ? '' : '<small class="text-light-emphasis">Todavía no hay materias primas. Crea artículos de tipo “Materia prima” antes de armar una receta.</small>'}
+                ${viewRawMaterials.length ? '' : '<small class="text-light-emphasis">Todavía no hay materias primas. Crea artículos de tipo “Materia prima” antes de armar una receta.</small>'}
               </div>
               <div class="col-12"><button class="btn btn-light" type="submit">Crear producto</button><small class="text-light-emphasis ms-2">El stock inicial se registra como movimiento.</small></div>
             </form>
           `
-          : `<div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2"><span>${locals.length ? 'Para crear productos, primero agrega una categoría activa.' : 'Esta cuenta todavía no tiene una sucursal activa.'}</span><a class="btn btn-sm btn-primary" href="/catalogo/categorias">Crear categoría</a></div>`
+          : `<div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2"><span>${!locals.length ? 'Esta cuenta todavía no tiene una sucursal activa.' : !categories.some((category) => category.isActive) ? 'Para crear productos, primero agrega una categoría activa.' : 'Para crear productos, primero agrega un proveedor activo.'}</span>${locals.length && !categories.some((category) => category.isActive) ? '<a class="btn btn-sm btn-primary" href="/catalogo/categorias">Crear categoría</a>' : '<a class="btn btn-sm btn-primary" href="/catalogo/proveedores">Crear proveedor</a>'}</div>`
       }
+      <form method="get" action="/catalogo/productos" class="d-flex align-items-end gap-2 mb-3">
+        <label class="form-label mb-0">Ordenar productos por
+          <select class="form-select" name="orden">
+            <option value="codigo" ${sortBy === 'codigo' ? 'selected' : ''}>Código SKU</option>
+            <option value="categoria" ${sortBy === 'categoria' ? 'selected' : ''}>Categoría</option>
+            <option value="tipo" ${sortBy === 'tipo' ? 'selected' : ''}>Tipo</option>
+          </select>
+        </label>
+        <button class="btn btn-outline-light" type="submit">Ordenar</button>
+      </form>
       <h3 class="section-title h5 mt-4">Productos activos</h3>
       ${renderProductTable(activeProducts)}
       <h3 class="section-title h5 mt-4">Productos dados de baja</h3>

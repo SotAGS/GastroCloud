@@ -2,7 +2,6 @@ import { body, param } from 'express-validator';
 import { PurchaseStatus } from '../enums/purchase-status.enum';
 
 export const createPurchaseValidator = [
-  body('supplierId').isUUID().withMessage('Proveedor invalido.'),
   body('purchaseDate').isISO8601().withMessage('Fecha de compra invalida.'),
   body('details').isArray({ min: 1 }).withMessage('Debe incluir al menos un detalle.'),
   body('details.*.productId').isUUID().withMessage('Producto invalido.'),

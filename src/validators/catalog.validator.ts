@@ -14,6 +14,7 @@ export const categoryValidator = [
 export const productValidator = [
   body('localId').isUUID().withMessage('Sucursal invalida.'),
   body('categoryId').isUUID().withMessage('Categoría invalida.'),
+  body('supplierId').isUUID().withMessage('Selecciona un proveedor existente.'),
   body('productType').isIn(Object.values(ProductType)).withMessage('Selecciona si es producto o materia prima.'),
   body('name').trim().notEmpty().isLength({ max: 120 }).withMessage('El nombre es obligatorio (máximo 120 caracteres).'),
   body('sku').optional({ values: 'falsy' }).trim().isLength({ max: 40 }),

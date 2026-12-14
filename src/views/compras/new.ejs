@@ -2,11 +2,8 @@
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[character]));
-const supplierOptions = (suppliers || []).map((supplier) =>
-  `<option value="${escapeHtml(supplier.id)}">${escapeHtml(supplier.businessName)}</option>`
-).join('');
 const productOptions = (products || []).map((product) =>
-  `<option value="${escapeHtml(product.id)}" data-unit="${escapeHtml(formatProductUnit(product.unit))}">${product.productType === 'RAW_MATERIAL' ? 'Materia prima' : 'Producto'} — ${escapeHtml(product.sku ? `${product.sku} - ` : '')}${escapeHtml(product.name)} (${escapeHtml(formatProductUnit(product.unit))})</option>`
+  `<option value="${escapeHtml(product.id)}" data-unit="${escapeHtml(formatProductUnit(product.unit))}" data-supplier-name="${escapeHtml(product.supplier?.businessName || '')}">${product.productType === 'RAW_MATERIAL' ? 'Materia prima' : 'Producto'} — ${escapeHtml(product.sku ? `${product.sku} - ` : '')}${escapeHtml(product.name)} · ${escapeHtml(product.supplier?.businessName || 'Proveedor pendiente')}</option>`
 ).join('');
 const today = new Date().toISOString().slice(0, 10);
 %>
@@ -17,16 +14,10 @@ const today = new Date().toISOString().slice(0, 10);
       <h2 class="section-title mb-3">Registrar compra</h2>
       ${
         !suppliers.length || !products.length
-          ? `<p class="alert alert-info">${!suppliers.length ? 'Primero debes crear un proveedor activo. ' : ''}${!products.length ? 'No hay productos activos para esta sucursal.' : ''}</p>`
+          ? `<p class="alert alert-info">${!suppliers.length ? 'Primero debes crear un proveedor activo. ' : ''}${!products.length ? 'No hay productos activos de esta sucursal vinculados a un proveedor activo.' : ''}</p><a class="btn btn-outline-light" href="/catalogo/productos">Revisar productos y proveedores</a>`
           : `
             <form method="post" action="/compras">
               <div class="row g-3">
-                <div class="col-md-6">
-                  <label class="form-label">Proveedor</label>
-                  <select class="form-select" name="supplierId" required>
-                    <option value="">Seleccionar proveedor</option>${supplierOptions}
-                  </select>
-                </div>
                 <div class="col-md-6">
                   <label class="form-label">Fecha</label>
                   <input class="form-control" type="date" name="purchaseDate" value="${today}" required />
@@ -36,11 +27,12 @@ const today = new Date().toISOString().slice(0, 10);
                   <input class="form-control" name="observations" maxlength="300" />
                 </div>
               </div>
-              <h3 class="section-title h5 mt-4">Productos</h3>
+              <h3 class="section-title h5 mt-4">Carrito de compra</h3>
+              <p class="text-light-emphasis">El proveedor se toma del producto. Al confirmar, se crea un pedido independiente por cada proveedor.</p>
               <div id="purchase-lines">
                 <div class="row g-2 align-items-end mb-3 purchase-line">
                   <div class="col-md-6">
-                    <label class="form-label">Producto</label>
+                    <label class="form-label">Producto y proveedor</label>
                     <select class="form-select" name="details[0][productId]" required>
                       <option value="">Seleccionar producto</option>${productOptions}
                     </select>
@@ -59,7 +51,7 @@ const today = new Date().toISOString().slice(0, 10);
               <template id="purchase-line-template">
                 <div class="row g-2 align-items-end mb-3 purchase-line">
                   <div class="col-md-6">
-                    <label class="form-label">Producto</label>
+                    <label class="form-label">Producto y proveedor</label>
                     <select class="form-select" name="details[__INDEX__][productId]">
                       <option value="">Seleccionar producto</option>${productOptions}
                     </select>
@@ -77,9 +69,10 @@ const today = new Date().toISOString().slice(0, 10);
                   </div>
                 </div>
               </template>
+              <div id="purchase-groups-summary" class="alert alert-info mt-2" aria-live="polite">Agrega productos al carrito para ver cuántos pedidos se crearán.</div>
               <div class="d-flex gap-2 mt-3">
                 <button id="add-purchase-line" class="btn btn-outline-light" type="button">Agregar producto</button>
-                <button class="btn btn-light" type="submit">Guardar compra</button>
+                <button class="btn btn-light" type="submit">Generar pedidos por proveedor</button>
               </div>
             </form>
             <script>
@@ -87,18 +80,41 @@ const today = new Date().toISOString().slice(0, 10);
                 var nextIndex = 1;
                 var lines = document.getElementById('purchase-lines');
                 var template = document.getElementById('purchase-line-template');
+                var summary = document.getElementById('purchase-groups-summary');
                 document.getElementById('add-purchase-line').addEventListener('click', function () {
                   lines.insertAdjacentHTML('beforeend', template.innerHTML.replace(/__INDEX__/g, String(nextIndex++)));
+                  updateSummary();
                 });
                 lines.addEventListener('click', function (event) {
-                  if (event.target.closest('.remove-purchase-line')) event.target.closest('.purchase-line').remove();
+                  if (event.target.closest('.remove-purchase-line')) {
+                    event.target.closest('.purchase-line').remove();
+                    updateSummary();
+                  }
                 });
                 lines.addEventListener('change', function (event) {
                   if (event.target.matches('select[name$="[productId]"]')) {
                     var unit = event.target.selectedOptions[0].dataset.unit || 'unidad';
                     event.target.closest('.purchase-line').querySelectorAll('[data-purchase-unit]').forEach(function (label) { label.textContent = unit; });
+                    updateSummary();
                   }
                 });
+                function updateSummary() {
+                  var groups = new Map();
+                  lines.querySelectorAll('select[name$="[productId]"]').forEach(function (select) {
+                    var option = select.selectedOptions[0];
+                    var supplierName = option && option.dataset.supplierName;
+                    if (!supplierName) return;
+                    groups.set(supplierName, (groups.get(supplierName) || 0) + 1);
+                  });
+                  if (!groups.size) {
+                    summary.textContent = 'Agrega productos al carrito para ver cuántos pedidos se crearán.';
+                    return;
+                  }
+                  var parts = Array.from(groups.entries()).sort(function (a, b) { return a[0].localeCompare(b[0], 'es'); })
+                    .map(function (entry) { return entry[0] + ': ' + entry[1] + (entry[1] === 1 ? ' producto' : ' productos'); });
+                  summary.textContent = 'Se crearán ' + groups.size + (groups.size === 1 ? ' pedido: ' : ' pedidos independientes: ') + parts.join(' · ');
+                }
+                updateSummary();
               })();
             </script>
           `
