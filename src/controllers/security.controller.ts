@@ -29,6 +29,7 @@ export class SecurityController {
       ),
       availablePermissions: data.availablePermissions,
       error,
+      notice: req.query.usuario === 'creado' ? 'Usuario creado correctamente y agregado a la lista.' : null,
       createUserForm,
     });
   }
@@ -62,7 +63,7 @@ export class SecurityController {
         },
       );
 
-      res.redirect('/seguridad');
+      res.redirect('/seguridad?usuario=creado');
     } catch (error) {
       if (error instanceof HttpError) {
         try {

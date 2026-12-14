@@ -12,6 +12,7 @@ export const REPORT_CARDS = [
   { slug: 'stock-bajo', title: 'Estado del stock de insumos', description: 'Distingue insumos con stock correcto, cercano al mínimo o en alerta.' },
   { slug: 'movimientos-stock', title: 'Movimientos de stock', description: 'Consulta entradas, salidas y ajustes.' },
   { slug: 'compras-proveedor', title: 'Compras por proveedor', description: 'Compara pedidos e importes recibidos.' },
+  { slug: 'entregas-proveedores', title: 'Cumplimiento de proveedores', description: 'Compara cuántos pedidos fueron completos, parciales o quedaron sin entregar.' },
   { slug: 'auditoria', title: 'Auditoría de accesos', description: 'Revisa ingresos y egresos de los usuarios.' },
   { slug: 'soporte', title: 'Actividad de soporte', description: 'Consulta acciones registradas para soporte.' },
 ];

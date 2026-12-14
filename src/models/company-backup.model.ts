@@ -21,6 +21,9 @@ export class CompanyBackup extends Model {
   @Column({ type: DataType.STRING(120), allowNull: false })
   declare createdByName: string;
 
+  @Column({ type: DataType.STRING(120), allowNull: false, defaultValue: 'Backup' })
+  declare name: string;
+
   @Column({ type: DataType.STRING(20), allowNull: false })
   declare kind: CompanyBackupKind;
 

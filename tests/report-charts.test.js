@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { ReportService } = require('../dist/services/report.service.js');
+const { sequelize } = require('../dist/config/database.config.js');
 
 test('el reporte de stock distingue insumos críticos, próximos al mínimo y correctos', async () => {
   const service = new ReportService();
@@ -49,4 +50,31 @@ test('el reporte mensual incluye las ventas totales del período', async () => {
   assert.equal(report.rows[2][0], 'Ventas totales');
   assert.equal(report.rows[2][2], '5');
   assert.equal(report.chart.points.length, 2);
+});
+
+test('el reporte de cumplimiento clasifica pedidos completos, parciales y sin entrega', async () => {
+  const service = new ReportService();
+  service.getCompanyReport = async () => ({
+    salesTotal: 0, salesCount: 0, purchasesTotal: 0, monthlySales: [],
+    bestSellingProducts: [], recentSales: [], lowStock: [], movementCount: 0,
+  });
+  const originalQuery = sequelize.query;
+  sequelize.query = async (sql, options) => {
+    assert.match(sql, /received_quantity/);
+    assert.match(sql, /cancelledStatus/);
+    assert.equal(options.replacements.companyId, 'company');
+    return [{ supplier: 'Panadería Demo', orders: '4', complete: '2', partial: '1', none: '1' }];
+  };
+
+  try {
+    const report = await service.getNamedReport(
+      { id: 'user', companyId: 'company', localId: 'local', role: 'ADMIN' },
+      'entregas-proveedores',
+      { from: '2026-12-01', to: '2026-12-14', startAt: null, endExclusive: null },
+    );
+    assert.deepEqual(report.rows, [['Panadería Demo', '4', '2', '1', '1', '50.0%']]);
+    assert.equal(report.chart.points[0].value, 2);
+  } finally {
+    sequelize.query = originalQuery;
+  }
 });

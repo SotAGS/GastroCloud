@@ -57,16 +57,20 @@ export class CompanyBackupService {
     const { companyId } = getTenantScope(user);
     return CompanyBackup.findAll({
       where: { companyId, ...(dateRange ? timestampDateWhere(dateRange, 'createdAt') : {}) },
-      attributes: ['id', 'kind', 'createdByName', 'counts', 'createdAt'],
+      attributes: ['id', 'name', 'kind', 'createdByName', 'counts', 'createdAt'],
       order: [['createdAt', 'DESC']],
     });
   }
 
-  async createBackup(user: AuthUser) {
+  async createBackup(user: AuthUser, name: string) {
+    const normalizedName = name.trim();
+    if (!normalizedName || normalizedName.length > 120) {
+      throw new HttpError(400, 'Escribe un nombre de hasta 120 caracteres para el backup.');
+    }
     const { companyId } = getTenantScope(user);
     return sequelize.transaction(
       { isolationLevel: Transaction.ISOLATION_LEVELS.REPEATABLE_READ },
-      (transaction) => this.createSnapshot(user, companyId, 'MANUAL', transaction),
+      (transaction) => this.createSnapshot(user, companyId, 'MANUAL', normalizedName, transaction),
     );
   }
 
@@ -75,7 +79,7 @@ export class CompanyBackupService {
     return sequelize.transaction(
       { isolationLevel: Transaction.ISOLATION_LEVELS.SERIALIZABLE },
       async (transaction) => {
-        const backup = await this.createSnapshot(user, companyId, 'PRE_DELETE', transaction);
+        const backup = await this.createSnapshot(user, companyId, 'PRE_DELETE', 'Resguardo automático antes de borrar datos', transaction);
         await this.clearOperationalData(companyId, transaction);
         return { backupId: backup.id, counts: backup.counts };
       },
@@ -99,7 +103,7 @@ export class CompanyBackupService {
         const currentCounts = countsFor(currentSnapshot);
         const hasCurrentData = Object.values(currentCounts).some((count) => count > 0);
         const safetyBackup = hasCurrentData
-          ? await this.saveSnapshot(user, companyId, 'PRE_RESTORE', currentSnapshot, transaction)
+          ? await this.saveSnapshot(user, companyId, 'PRE_RESTORE', 'Resguardo automático antes de recuperar datos', currentSnapshot, transaction)
           : null;
 
         await this.clearOperationalData(companyId, transaction);
@@ -114,16 +118,18 @@ export class CompanyBackupService {
     user: AuthUser,
     companyId: string,
     kind: 'MANUAL' | 'PRE_DELETE' | 'PRE_RESTORE',
+    name: string,
     transaction: Transaction,
   ) {
     const tables = await this.readOperationalData(companyId, transaction);
-    return this.saveSnapshot(user, companyId, kind, tables, transaction);
+    return this.saveSnapshot(user, companyId, kind, name, tables, transaction);
   }
 
   private async saveSnapshot(
     user: AuthUser,
     companyId: string,
     kind: 'MANUAL' | 'PRE_DELETE' | 'PRE_RESTORE',
+    name: string,
     tables: BackupTables,
     transaction: Transaction,
   ) {
@@ -138,6 +144,7 @@ export class CompanyBackupService {
         companyId,
         createdByUserId: user.id,
         createdByName: user.fullName,
+        name,
         kind,
         counts: countsFor(tables),
         data: snapshot as unknown as Record<string, unknown>,

@@ -198,7 +198,7 @@ Antes de desplegar esta versión sobre una base existente, aplica `scripts\migra
 
 ### Backups de empresa
 
-Antes de habilitar la sección Backups en una base existente, aplica `scripts\migrations\010_company_backups.sql` a PostgreSQL. Los backups almacenan únicamente los datos operativos de su empresa; el borrado conserva empresas, sucursales, usuarios, roles y auditoría. La opción de borrar genera antes un backup automático.
+Antes de habilitar la sección Backups en una base existente, aplica `scripts\migrations\010_company_backups.sql` y `scripts\migrations\016_backup_names.sql` a PostgreSQL. Los backups almacenan únicamente los datos operativos de su empresa; el borrado conserva empresas, sucursales, usuarios, roles y auditoría. La opción de borrar genera antes un backup automático.
 
 ## Ejecutar la Aplicación
 

@@ -102,6 +102,75 @@ export class ReportService {
           chart: { title: 'Importe recibido por proveedor', points: chartPoints },
         };
       }
+      case 'entregas-proveedores': {
+        const scope = getTenantScope(user);
+        const filters = [
+          dateRange.from ? 'AND p.purchase_date >= :dateFrom' : '',
+          dateRange.to ? 'AND p.purchase_date <= :dateTo' : '',
+          scope.localId ? 'AND p.local_id = :localId' : '',
+        ].filter(Boolean).join('\n');
+        const rows = await sequelize.query<{
+          supplier: string;
+          orders: string;
+          complete: string;
+          partial: string;
+          none: string;
+        }>(
+          `WITH deliveries AS (
+             SELECT p.id, p.supplier_id,
+                    count(pd.id)::int AS detail_count,
+                    (count(pd.id) FILTER (WHERE pd.received_quantity >= pd.quantity))::int AS complete_details,
+                    (count(pd.id) FILTER (WHERE pd.received_quantity > 0))::int AS delivered_details
+             FROM purchase p
+             LEFT JOIN purchase_detail pd ON pd.purchase_id = p.id
+             WHERE p.company_id = :companyId
+               AND p.status <> :cancelledStatus
+               ${filters}
+             GROUP BY p.id, p.supplier_id
+           )
+           SELECT s.business_name AS supplier,
+                  count(*)::text AS orders,
+                  (count(*) FILTER (WHERE d.detail_count > 0 AND d.complete_details = d.detail_count))::text AS complete,
+                  (count(*) FILTER (WHERE d.delivered_details > 0 AND d.complete_details < d.detail_count))::text AS partial,
+                  (count(*) FILTER (WHERE d.delivered_details = 0))::text AS none
+           FROM deliveries d
+           JOIN supplier s ON s.id = d.supplier_id
+           GROUP BY s.id, s.business_name
+           ORDER BY count(*) FILTER (WHERE d.detail_count > 0 AND d.complete_details = d.detail_count) DESC,
+                    count(*) FILTER (WHERE d.delivered_details > 0 AND d.complete_details < d.detail_count) DESC,
+                    s.business_name ASC`,
+          {
+            replacements: {
+              companyId: scope.companyId,
+              cancelledStatus: PurchaseStatus.CANCELADA,
+              ...(dateRange.from ? { dateFrom: dateRange.from } : {}),
+              ...(dateRange.to ? { dateTo: dateRange.to } : {}),
+              ...(scope.localId ? { localId: scope.localId } : {}),
+            },
+            type: QueryTypes.SELECT,
+          },
+        );
+        return {
+          title: 'Cumplimiento de proveedores',
+          description: 'Cada pedido no cancelado se clasifica según sus renglones recibidos. Se excluyen las compras canceladas.',
+          headers: ['Proveedor', 'Pedidos evaluados', 'Entregó todo', 'Entregó parcialmente', 'No entregó', 'Entregas completas (%)'],
+          rows: rows.map((row) => {
+            const orders = Number(row.orders);
+            const complete = Number(row.complete);
+            const completionRate = orders ? (complete / orders) * 100 : 0;
+            return [row.supplier, String(orders), String(complete), String(row.partial), String(row.none), `${completionRate.toFixed(1)}%`];
+          }),
+          chart: {
+            title: 'Entregas completas por proveedor',
+            points: rows.map((row) => ({
+              label: row.supplier,
+              value: Number(row.complete),
+              formattedValue: `${row.complete} completas · ${row.partial} parciales · ${row.none} sin entrega`,
+              status: 'ok' as const,
+            })),
+          },
+        };
+      }
       case 'stock-periodo':
       case 'stock-bajo': {
         const rows = await this.getStockAtPeriod(user, dateRange);

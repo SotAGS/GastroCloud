@@ -64,6 +64,7 @@ const permissionLabels = {
           ? `<div class="alert alert-danger mb-3" role="alert">${escapeHtml(error)}</div>`
           : ''
       }
+      ${typeof notice !== 'undefined' && notice ? `<div class="alert alert-success mb-3" role="status">${escapeHtml(notice)}</div>` : ''}
 
       <h3 class="section-title h5 mb-2">Crear usuario</h3>
       <form method="post" action="/seguridad/usuarios" class="row g-2 mb-4">

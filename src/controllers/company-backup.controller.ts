@@ -14,7 +14,7 @@ export class CompanyBackupController {
 
   async create(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const backup = await this.backupService.createBackup(req.session.user!);
+      const backup = await this.backupService.createBackup(req.session.user!, String(req.body.name ?? ''));
       res.redirect(`/backups?estado=creado&backup=${encodeURIComponent(backup.id)}`);
     } catch (error) { await this.renderError(req, res, error, next); }
   }
