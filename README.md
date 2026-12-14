@@ -120,7 +120,7 @@ Confirma que cada sentencia devolvió exactamente una fila y que corresponden a 
 
 En producción, las cuentas de soporte necesitan una contraseña de al menos 12 caracteres y hasta 72 bytes; si al iniciar sesión la contraseña existente no cumple, la aplicación exige cambiarla antes de acceder. En desarrollo no se exige cambiar una contraseña existente para la demostración. Las cuentas de soporte nuevas requieren igualmente una contraseña de al menos 12 caracteres. El panel de inicio de sesión no muestra contraseñas de demostración. Las solicitudes de soporte que cambian el contexto o administran cuentas requieren un encabezado `Origin` del mismo origen; el proxy de despliegue debe conservar correctamente el protocolo y el host.
 
-### Baja y pago de prueba
+### Baja y solicitudes de Premium
 
 Un administrador de una empresa cliente puede darla de baja en **Mi empresa**, confirmando con su contraseña. Se bloquea el acceso de sus usuarios, incluidas las sesiones existentes en su próxima solicitud, sin borrar sus datos. GC conserva el acceso de soporte en modo consulta.
 
@@ -130,14 +130,15 @@ Para una base existente, realiza un respaldo y aplica también:
 psql -h localhost -U postgres -d gastrocloud -v ON_ERROR_STOP=1 -f scripts\migrations\003_premium_expiration.sql
 ```
 
-La demostración de **Mi plan** está disponible únicamente en desarrollo y usa un pago único de prueba de $1 ARS. Para configurarla:
+Para una base existente, realiza un respaldo y aplica la migración de solicitudes de Premium antes de desplegar:
 
-1. Crea una aplicación en [Mercado Pago Developers](https://www.mercadopago.com.ar/developers/panel/app). En **Credenciales**, selecciona el entorno **Prueba** y copia el Access Token de prueba. Mercado Pago usa el prefijo `APP_USR` también en credenciales de prueba: verifica el entorno en el panel, no el prefijo.
-2. Coloca el token exclusivamente en tu `.env` local como `MERCADOPAGO_TEST_ACCESS_TOKEN` y reinicia la aplicación. Nunca lo compartas ni lo agregues al repositorio.
-3. Usa una [cuenta y tarjetas de prueba](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-preferences/integration-test/test-purchases). Inicia sesión en una empresa cliente como administrador, abre **Mi plan** y pulsa **Abrir pago de prueba**.
-4. Después de completar el checkout de prueba, vuelve manualmente a GastroCloud, actualiza **Mi plan** y pulsa **Verificar pago**. Mercado Pago no admite `localhost` como URL de retorno automático.
+```powershell
+psql -h <host-externo> -p 5432 -U <usuario> -d <base> -W -v ON_ERROR_STOP=1 -f scripts\migrations\017_subscription_approval.sql
+```
 
-Solo se acepta un pago de prueba aprobado, de $1 ARS, de la empresa y preferencia correspondientes; el mismo pago no puede acreditarse dos veces. Premium dura 30 días y vuelve a Freemium al vencer o si el estado de la suscripción deja de estar activo. No hay renovación automática ni integración de pagos reales. Los Premium existentes sin fecha de vencimiento se conservan sin vencimiento.
+En **Mi plan**, el administrador de una empresa Freemium puede solicitar Premium por 30 días. La demo registra ARS 1 como importe de prueba, pero no procesa el cobro. La solicitud queda pendiente para GC; un administrador de GC debe verificar el pago por el medio acordado y aprobarla desde **Empresas vinculadas**. Solo al aprobarla se activa Premium. Rechazarla deja la empresa en Freemium. Hay como máximo una solicitud pendiente por empresa.
+
+La estimación del reporte de GC usa ARS 1 por empresa Premium activa, por ser un precio ficticio de demostración; no representa ingresos reales. Los pagos del proveedor Mercado Pago siguen siendo únicamente de sandbox y no se activan en producción. Premium dura 30 días desde la aprobación; no hay renovación automática. Los Premium existentes sin fecha de vencimiento se conservan sin vencimiento.
 
 ### Roles personalizables: migración obligatoria
 

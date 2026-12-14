@@ -9,9 +9,11 @@ import { HttpError } from '../utils/http-error.util';
 import { Op } from 'sequelize';
 import { parseDateRange } from '../utils/date-range.util';
 import { SupportCompanyService } from '../services/support-company.service';
+import { SubscriptionReviewService } from '../services/subscription-review.service';
 
 const router = Router();
 const supportCompanyService = new SupportCompanyService();
+const subscriptionReviewService = new SubscriptionReviewService();
 
 router.use(requireAuth, (req, _res, next) => {
   if (!req.session.support || !req.session.user) {
@@ -79,19 +81,45 @@ router.get('/empresas', async (req, res, next) => {
     const support = req.session.support!;
     if (support.targetCompanyId) { res.redirect('/dashboard'); return; }
     const dateRange = parseDateRange(req.query.from, req.query.to);
-    const companies = await supportCompanyService.listCompanies(support.homeCompanyId);
+    const sort = ['name', 'plan-asc', 'plan-desc', 'amount-asc', 'amount-desc'].includes(String(req.query.sort)) ? String(req.query.sort) : 'name';
+    const companies = await supportCompanyService.listCompanies(support.homeCompanyId, sort);
     const financialReport = support.canManageSupport
-      ? await supportCompanyService.getRevenueReport(support.homeCompanyId, dateRange)
+      ? await supportCompanyService.getRevenueReport(support.homeCompanyId, dateRange, sort)
       : null;
+    const pendingSubscriptionRequests = support.canManageSupport
+      ? await supportCompanyService.listPendingSubscriptionRequests()
+      : [];
     res.render('soporte/empresas', {
       user: req.session.user,
       companies,
       canManageSupport: support.canManageSupport,
       financialReport,
+      pendingSubscriptionRequests,
       dateRange,
+      sort,
     });
   } catch (error) { next(error); }
 });
+
+router.post('/empresas/:companyId/solicitudes/:requestId/:decision',
+  param('companyId').isUUID(),
+  param('requestId').isUUID(),
+  param('decision').isIn(['aprobar', 'rechazar']),
+  async (req, res, next) => {
+    try {
+      if (!validationResult(req).isEmpty()) throw new HttpError(400, 'La solicitud o la empresa no son válidas.');
+      const support = req.session.support!;
+      if (!support.canManageSupport || support.targetCompanyId) throw new HttpError(403, 'Solo un administrador de GC puede revisar solicitudes desde el panel de soporte.');
+      await subscriptionReviewService.review(
+        String(req.params?.companyId),
+        String(req.params?.requestId),
+        req.session.user!.id,
+        req.params?.decision === 'aprobar' ? 'APPROVED' : 'REJECTED',
+      );
+      res.redirect('/soporte/empresas?solicitud=actualizada');
+    } catch (error) { next(error); }
+  },
+);
 
 router.get('/empresas/:companyId/empleados', param('companyId').isUUID(), async (req, res, next) => {
   try {

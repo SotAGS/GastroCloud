@@ -10,9 +10,12 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character
       <h2>Plan de esta empresa</h2>
       <p>Plan actual: <strong>${escapeHtml(activePlan)}</strong></p>
       ${premiumExpiresAt && activePlan === 'PREMIUM' ? `<p>Premium hasta: ${escapeHtml(new Date(premiumExpiresAt).toLocaleString('es-AR'))}</p>` : ''}
-      <p>Esta es una activación simulada para la demo. No se conecta con Mercado Pago ni solicita datos de pago. Premium se habilita solo para esta empresa durante 30 días.</p>
-      ${activated ? '<p class="alert alert-success">Premium quedó activado para esta empresa durante 30 días.</p>' : ''}
-      ${activePlan === 'FREEMIUM' ? `<form method="post" action="/planes/activar-demo"><button type="submit" class="btn btn-primary">Activar Premium de demostración</button></form>` : '<p class="text-light-emphasis">Las funciones Premium están habilitadas para esta empresa.</p>'}
+      ${requested ? '<p class="alert alert-success">La solicitud se envió a GastroCloud. Premium se habilitará cuando GC revise y apruebe el pago.</p>' : ''}
+      <p>Precio de prueba: ARS 1. Esta demo no procesa el cobro: GastroCloud debe verificarlo antes de aprobar la solicitud. Si se aprueba, Premium queda activo por 30 días.</p>
+      ${activePlan === 'FREEMIUM' && !requests.some((request) => request.status === 'PENDING') ? `<form method="post" action="/planes/solicitar-premium"><button type="submit" class="btn btn-primary">Solicitar Premium</button></form>` : ''}
+      ${requests.some((request) => request.status === 'PENDING') ? '<p class="alert alert-warning">Tu solicitud Premium está pendiente de revisión por GastroCloud.</p>' : ''}
+      ${activePlan === 'PREMIUM' ? '<p class="text-light-emphasis">Las funciones Premium están habilitadas para esta empresa.</p>' : ''}
+      ${requests.length ? `<h3 class="h5 mt-4">Solicitudes de Premium</h3><ul class="list-group">${requests.map((request) => `<li class="list-group-item d-flex justify-content-between"><span>${escapeHtml(new Date(request.createdAt).toLocaleString('es-AR'))} · ${escapeHtml(request.currency)} ${escapeHtml(request.amount)}</span><strong>${request.status === 'PENDING' ? 'Pendiente de revisión' : request.status === 'APPROVED' ? 'Aprobada' : 'Rechazada'}</strong></li>`).join('')}</ul>` : ''}
     </section>
   `
 }) %>

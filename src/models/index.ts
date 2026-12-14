@@ -17,5 +17,6 @@ export { SaleStockConsumption } from './sale-stock-consumption.model';
 export { SupportAccount } from './support-account.model';
 export { SupportActivity } from './support-activity.model';
 export { PaymentAttempt } from './payment-attempt.model';
+export { SubscriptionRequest } from './subscription-request.model';
 export { AuditEvent } from './audit-event.model';
 export { CompanyBackup } from './company-backup.model';

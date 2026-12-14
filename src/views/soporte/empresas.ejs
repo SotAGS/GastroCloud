@@ -22,35 +22,57 @@
       <article class="stat-card"><h2>Freemium</h2><p class="display-6"><%= companies.filter((company) => company.plan === 'FREEMIUM').length %></p></article>
     </section>
 
+    <% if (canManageSupport) { %>
+      <section class="panel-card mb-3">
+        <h2 class="section-title">Solicitudes Premium pendientes (<%= pendingSubscriptionRequests.length %>)</h2>
+        <p class="text-light-emphasis">Verifica el pago por el medio acordado antes de aprobar. Premium se activa únicamente al aprobar la solicitud.</p>
+        <% if (pendingSubscriptionRequests.length) { %><div class="table-responsive"><table class="table table-dark table-hover align-middle">
+          <thead><tr><th>Empresa</th><th>Plan actual</th><th>Importe de prueba</th><th>Solicitada</th><th>Acciones</th></tr></thead>
+          <tbody><% pendingSubscriptionRequests.forEach((request) => { %>
+            <tr>
+              <td><%= request.company.name %></td><td><%= request.company.subscriptionPlan === 'PREMIUM' ? 'Premium' : 'Freemium' %></td>
+              <td><%= new Intl.NumberFormat('es-AR', { style: 'currency', currency: request.currency }).format(Number(request.amount)) %></td>
+              <td><%= new Date(request.createdAt).toLocaleString('es-AR') %></td>
+              <td><div class="d-flex gap-2 flex-wrap">
+                <form method="post" action="/soporte/empresas/<%= request.companyId %>/solicitudes/<%= request.id %>/aprobar"><button class="btn btn-sm btn-success">Aprobar y activar 30 días</button></form>
+                <form method="post" action="/soporte/empresas/<%= request.companyId %>/solicitudes/<%= request.id %>/rechazar"><button class="btn btn-sm btn-outline-danger">Rechazar</button></form>
+              </div></td>
+            </tr>
+          <% }) %></tbody>
+        </table></div><% } else { %><p class="text-light-emphasis mb-0">No hay solicitudes para revisar.</p><% } %>
+      </section>
+    <% } %>
+
     <% if (canManageSupport && financialReport) { %>
       <section class="panel-card mb-3">
         <h2 class="section-title">Reporte de suscripciones</h2>
         <p class="text-light-emphasis">La estimación mensual aplica ARS 1 por cada empresa Premium activa. Es un valor de prueba, no un cobro real.</p>
         <div class="row g-2 mb-3">
           <div class="col-md-6"><article class="stat-card"><h3>Ingreso mensual estimado</h3><p class="display-6"><%= new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(financialReport.estimatedMonthlyAmount) %></p><small><%= financialReport.activePremiumCount %> Premium activas × ARS 1</small></article></div>
-          <div class="col-md-6"><article class="stat-card"><h3>Pagos de prueba aprobados</h3><p class="display-6"><%= new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(financialReport.testPaymentAmount) %></p><small><%= financialReport.testPaymentCount %> pagos dentro del rango elegido</small></article></div>
+          <div class="col-md-6"><article class="stat-card"><h3>Solicitudes aprobadas</h3><p class="display-6"><%= new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(financialReport.approvedRequestAmount) %></p><small><%= financialReport.approvedRequestCount %> aprobaciones dentro del rango elegido</small></article></div>
         </div>
         <form method="get" action="/soporte/empresas" class="row g-2 align-items-end mb-3">
           <div class="col-md-4"><label for="from" class="form-label">Desde</label><input id="from" class="form-control" type="date" name="from" value="<%= dateRange.from %>" /></div>
           <div class="col-md-4"><label for="to" class="form-label">Hasta</label><input id="to" class="form-control" type="date" name="to" value="<%= dateRange.to %>" /></div>
-          <div class="col-md-2"><button class="btn btn-light w-100">Filtrar pagos</button></div>
-          <div class="col-md-2"><a class="btn btn-outline-light w-100" href="/soporte/empresas">Limpiar</a></div>
+          <div class="col-md-3"><label for="sort" class="form-label">Ordenar empresas</label><select id="sort" class="form-select" name="sort"><option value="name" <%= sort === 'name' ? 'selected' : '' %>>Nombre</option><option value="plan-asc" <%= sort === 'plan-asc' ? 'selected' : '' %>>Plan: Freemium primero</option><option value="plan-desc" <%= sort === 'plan-desc' ? 'selected' : '' %>>Plan: Premium primero</option><option value="amount-desc" <%= sort === 'amount-desc' ? 'selected' : '' %>>Importe: mayor a menor</option><option value="amount-asc" <%= sort === 'amount-asc' ? 'selected' : '' %>>Importe: menor a mayor</option></select></div>
+          <div class="col-md-1"><button class="btn btn-light w-100">Aplicar</button></div>
+          <div class="col-md-1"><a class="btn btn-outline-light w-100" href="/soporte/empresas">Limpiar</a></div>
         </form>
         <% if (dateRange.error) { %><div class="alert alert-warning"><%= dateRange.error %></div><% } %>
-        <% const maxTestPayments = Math.max(1, ...financialReport.rows.map((company) => company.testPaymentCount)); %>
-        <div class="mb-3" role="img" aria-label="Gráfico de pagos de prueba aprobados por empresa">
-          <h3 class="h5">Pagos aprobados por empresa</h3>
-          <% financialReport.rows.slice(0, 12).forEach((company) => { const width = Math.max(company.testPaymentCount ? 3 : 0, Math.round(company.testPaymentCount / maxTestPayments * 100)); %>
-            <div class="d-flex align-items-center gap-2 mb-2"><span class="text-truncate" style="width: 180px"><%= company.name %></span><div class="progress flex-grow-1" style="height: 1rem"><div class="progress-bar bg-info" style="width: <%= width %>%" aria-label="<%= company.testPaymentCount %> pagos"></div></div><strong><%= company.testPaymentCount %></strong></div>
+        <% const maxApprovedRequests = Math.max(1, ...financialReport.rows.map((company) => company.approvedRequestCount)); %>
+        <div class="mb-3" role="img" aria-label="Gráfico de solicitudes Premium aprobadas por empresa">
+          <h3 class="h5">Solicitudes aprobadas por empresa</h3>
+          <% financialReport.rows.slice(0, 12).forEach((company) => { const width = Math.max(company.approvedRequestCount ? 3 : 0, Math.round(company.approvedRequestCount / maxApprovedRequests * 100)); %>
+            <div class="d-flex align-items-center gap-2 mb-2"><span class="text-truncate" style="width: 180px"><%= company.name %></span><div class="progress flex-grow-1" style="height: 1rem"><div class="progress-bar bg-info" style="width: <%= width %>%" aria-label="<%= company.approvedRequestCount %> aprobaciones"></div></div><strong><%= company.approvedRequestCount %></strong></div>
           <% }) %>
           <% if (!financialReport.rows.length) { %><p class="text-light-emphasis">Todavía no hay empresas para mostrar.</p><% } %>
         </div>
         <div class="table-responsive">
           <table class="table table-dark table-hover align-middle">
-            <thead><tr><th>Empresa</th><th>Estado</th><th>Plan</th><th>Empleados activos</th><th>Pagos aprobados</th><th>Importe de prueba</th></tr></thead>
+            <thead><tr><th>Empresa</th><th>Estado</th><th>Plan</th><th>Empleados activos</th><th>Solicitudes aprobadas</th><th>Importe aprobado de prueba</th></tr></thead>
             <tbody>
               <% financialReport.rows.forEach((company) => { %>
-                <tr><td><%= company.name %></td><td><%= company.isActive ? 'Activa' : 'Suspendida' %></td><td><%= company.plan === 'PREMIUM' ? 'Premium' : 'Freemium' %></td><td><%= company.activeEmployees %></td><td><%= company.testPaymentCount %></td><td><%= new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(company.testPaymentAmount) %></td></tr>
+                <tr><td><%= company.name %></td><td><%= company.isActive ? 'Activa' : 'Suspendida' %></td><td><%= company.plan === 'PREMIUM' ? 'Premium' : 'Freemium' %></td><td><%= company.activeEmployees %></td><td><%= company.approvedRequestCount %></td><td><%= new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(company.approvedRequestAmount) %></td></tr>
               <% }) %>
               <% if (!financialReport.rows.length) { %><tr><td colspan="6">No hay empresas vinculadas todavía.</td></tr><% } %>
             </tbody>
@@ -63,18 +85,19 @@
       <h2 class="section-title">Empresas</h2>
       <div class="table-responsive">
         <table class="table table-dark table-hover align-middle">
-          <thead><tr><th>Empresa</th><th>Estado</th><th>Plan</th><th>Empleados activos</th><th>Empleados suspendidos</th><th>Acciones</th></tr></thead>
+          <thead><tr><th>Empresa</th><th>Estado</th><th>Plan</th><th>Importe mensual estimado</th><th>Empleados activos</th><th>Empleados suspendidos</th><th>Acciones</th></tr></thead>
           <tbody>
             <% companies.forEach((company) => { %>
               <tr>
                 <td><strong><%= company.name %></strong></td>
                 <td><span class="status-pill"><%= company.isActive ? 'Activa' : 'Suspendida' %></span></td>
                 <td><%= company.plan === 'PREMIUM' ? 'Premium' : 'Freemium' %><% if (company.plan === 'PREMIUM' && company.premiumExpiresAt) { %><small class="d-block text-light-emphasis">Hasta <%= new Date(company.premiumExpiresAt).toLocaleDateString('es-AR') %></small><% } %></td>
+                <td><%= new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(company.monthlyEstimate) %><small class="d-block text-light-emphasis">importe de prueba</small></td>
                 <td><%= company.activeEmployees %></td><td><%= company.suspendedEmployees %></td>
                 <td><div class="d-flex gap-2 flex-wrap"><a class="btn btn-sm btn-outline-light" href="/soporte/empresas/<%= company.id %>/empleados">Empleados</a><form method="post" action="/soporte/acceder/<%= company.id %>"><button class="btn btn-sm <%= company.isActive ? 'btn-light' : 'btn-outline-light' %>"><%= company.isActive ? 'Consultar' : 'Consultar empresa' %></button></form></div></td>
               </tr>
             <% }) %>
-            <% if (!companies.length) { %><tr><td colspan="6">No hay empresas vinculadas.</td></tr><% } %>
+            <% if (!companies.length) { %><tr><td colspan="7">No hay empresas vinculadas.</td></tr><% } %>
           </tbody>
         </table>
       </div>

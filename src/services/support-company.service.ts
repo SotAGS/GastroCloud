@@ -1,13 +1,12 @@
 import { Op } from 'sequelize';
 import { DateRangeFilter, timestampDateWhere } from '../utils/date-range.util';
 import { getEffectiveSubscriptionPlan } from './account-policy.service';
-import { Company, PaymentAttempt, Role, User } from '../models';
+import { Company, Role, SubscriptionRequest, User } from '../models';
 import { HttpError } from '../utils/http-error.util';
-
-export const PREMIUM_TEST_PRICE_ARS = 1;
+import { PREMIUM_TEST_AMOUNT_ARS } from './subscription-review.service';
 
 export class SupportCompanyService {
-  async listCompanies(homeCompanyId: string) {
+  async listCompanies(homeCompanyId: string, sort = 'name') {
     const companies = await Company.findAll({
       where: { id: { [Op.ne]: homeCompanyId }, isSupportOperator: false },
       order: [['name', 'ASC']],
@@ -28,15 +27,24 @@ export class SupportCompanyService {
       else count.suspendedEmployees += 1;
       counts.set(user.companyId, count);
     }
-    return companies.map((company) => ({
+    const result = companies.map((company) => ({
       id: company.id,
       name: company.name,
       isActive: company.isActive,
       subscriptionStatus: company.subscriptionStatus,
       plan: getEffectiveSubscriptionPlan(company.subscriptionPlan, company.subscriptionStatus, company.premiumExpiresAt),
+      monthlyEstimate: company.isActive && getEffectiveSubscriptionPlan(company.subscriptionPlan, company.subscriptionStatus, company.premiumExpiresAt) === 'PREMIUM' ? 1 : 0,
       premiumExpiresAt: company.premiumExpiresAt,
       ...(counts.get(company.id) ?? { activeEmployees: 0, suspendedEmployees: 0 }),
     }));
+    if (sort === 'plan-asc' || sort === 'plan-desc') {
+      const direction = sort === 'plan-asc' ? 1 : -1;
+      result.sort((a, b) => direction * (a.plan.localeCompare(b.plan) || a.name.localeCompare(b.name)));
+    } else if (sort === 'amount-asc' || sort === 'amount-desc') {
+      const direction = sort === 'amount-asc' ? 1 : -1;
+      result.sort((a, b) => direction * (a.monthlyEstimate - b.monthlyEstimate) || a.name.localeCompare(b.name));
+    }
+    return result;
   }
 
   async listEmployees(homeCompanyId: string, companyId: string) {
@@ -62,40 +70,53 @@ export class SupportCompanyService {
     };
   }
 
-  async getRevenueReport(homeCompanyId: string, dateRange: DateRangeFilter) {
-    const companies = await this.listCompanies(homeCompanyId);
+  async getRevenueReport(homeCompanyId: string, dateRange: DateRangeFilter, sort = 'name') {
+    const companies = await this.listCompanies(homeCompanyId, sort);
     const companyIds = companies.map((company) => company.id);
-    const paidAtBounds = timestampDateWhere(dateRange, 'paidAt').paidAt ?? {};
-    const attempts = companyIds.length ? await PaymentAttempt.findAll({
+    const reviewedAtBounds = timestampDateWhere(dateRange, 'reviewedAt').reviewedAt ?? {};
+    const requests = companyIds.length ? await SubscriptionRequest.findAll({
       where: {
         companyId: { [Op.in]: companyIds },
         status: 'APPROVED',
-        paidAt: { [Op.not]: null, ...paidAtBounds },
+        reviewedAt: { [Op.not]: null, ...reviewedAtBounds },
       },
       include: [{ model: Company, attributes: ['name'], required: true }],
-      order: [['paidAt', 'DESC']],
+      order: [['reviewedAt', 'DESC']],
     }) : [];
-    const paidCountByCompany = new Map<string, number>();
-    for (const attempt of attempts) paidCountByCompany.set(attempt.companyId, (paidCountByCompany.get(attempt.companyId) ?? 0) + 1);
+    const approvedCountByCompany = new Map<string, number>();
+    let approvedAmount = 0;
+    for (const request of requests) {
+      approvedCountByCompany.set(request.companyId, (approvedCountByCompany.get(request.companyId) ?? 0) + 1);
+      approvedAmount += Number(request.amount);
+    }
     const activePremium = companies.filter((company) => company.isActive && company.plan === 'PREMIUM');
     return {
       companies,
       activePremiumCount: activePremium.length,
-      estimatedMonthlyAmount: activePremium.length * PREMIUM_TEST_PRICE_ARS,
-      testPaymentCount: attempts.length,
-      testPaymentAmount: attempts.length * PREMIUM_TEST_PRICE_ARS,
-      pricePerPremium: PREMIUM_TEST_PRICE_ARS,
+      estimatedMonthlyAmount: activePremium.length * PREMIUM_TEST_AMOUNT_ARS,
+      approvedRequestCount: requests.length,
+      approvedRequestAmount: approvedAmount,
+      pricePerPremium: PREMIUM_TEST_AMOUNT_ARS,
       dateRange,
       rows: companies.map((company) => ({
         ...company,
-        testPaymentCount: paidCountByCompany.get(company.id) ?? 0,
-        testPaymentAmount: (paidCountByCompany.get(company.id) ?? 0) * PREMIUM_TEST_PRICE_ARS,
+        approvedRequestCount: approvedCountByCompany.get(company.id) ?? 0,
+        approvedRequestAmount: requests.filter((request) => request.companyId === company.id).reduce((sum, request) => sum + Number(request.amount), 0),
       })),
-      payments: attempts.map((attempt) => ({
-        companyName: attempt.company.name,
-        paidAt: attempt.paidAt,
-        amount: PREMIUM_TEST_PRICE_ARS,
+      requests: requests.map((request) => ({
+        companyName: request.company.name,
+        reviewedAt: request.reviewedAt,
+        amount: Number(request.amount),
       })),
     };
+  }
+
+  async listPendingSubscriptionRequests() {
+    const requests = await SubscriptionRequest.findAll({
+      where: { status: 'PENDING' },
+      include: [{ model: Company, attributes: ['id', 'name', 'subscriptionPlan', 'subscriptionStatus'], required: true, where: { isSupportOperator: false, isActive: true } }],
+      order: [['createdAt', 'ASC']],
+    });
+    return requests;
   }
 }
