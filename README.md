@@ -4,6 +4,8 @@ Sistema web completo de gestión para restaurantes y negocios gastronómicos, de
 
 El alcance actual incluye registro de ventas por sucursal, control transaccional del stock y anulación por parte del administrador con reversión del movimiento. El precio unitario se ingresa al registrar cada venta; medios de pago, impuestos y facturación electrónica todavía no forman parte del flujo.
 
+Los diagramas actualizados de arquitectura, dominio, ventas y estados de compra están en [docs/arquitectura-actual.md](docs/arquitectura-actual.md).
+
 ## Requisitos Previos
 
 Antes de comenzar, asegúrate de tener instalado:
