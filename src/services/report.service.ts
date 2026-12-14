@@ -34,20 +34,15 @@ export class ReportService {
     const quantity = (value: number | string, unit?: string) => formatProductQuantity(value, unit);
 
     switch (reportType) {
-      case 'ventas-empresa':
-        return {
-          title: 'Ventas de la empresa',
-          description: 'Importe total y cantidad de ventas confirmadas en la empresa durante el período seleccionado.',
-          headers: ['Período', 'Importe vendido', 'Ventas'],
-          rows: [['Total de la empresa', money(report.salesTotal), String(report.salesCount)]],
-          chart: { title: 'Ventas confirmadas en el período', points: [{ label: 'Total vendido', value: report.salesTotal, formattedValue: money(report.salesTotal) }] },
-        };
       case 'ventas-mensuales':
         return {
           title: 'Ventas por mes',
-          description: 'Ventas agrupadas por mes dentro del rango seleccionado.',
+          description: 'Ventas agrupadas por mes y total acumulado dentro del rango seleccionado.',
           headers: ['Mes', 'Importe vendido', 'Ventas'],
-          rows: report.monthlySales.map((row) => [row.month, money(row.total), String(row.count)]),
+          rows: [
+            ...report.monthlySales.map((row) => [row.month, money(row.total), String(row.count)]),
+            ['Ventas totales', money(report.salesTotal), String(report.salesCount)],
+          ],
           chart: { title: 'Importe vendido por mes', points: report.monthlySales.map((row) => ({ label: row.month, value: row.total, formattedValue: money(row.total) })) },
         };
       case 'productos-mas-vendidos':

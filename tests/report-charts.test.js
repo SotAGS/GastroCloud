@@ -27,3 +27,26 @@ test('el reporte de stock distingue insumos críticos, próximos al mínimo y co
   assert.equal(report.rows.length, 3);
   assert.equal(report.headers.includes('Estado'), true);
 });
+
+test('el reporte mensual incluye las ventas totales del período', async () => {
+  const service = new ReportService();
+  service.getCompanyReport = async () => ({
+    salesTotal: 18750, salesCount: 5, purchasesTotal: 0,
+    monthlySales: [
+      { month: 'nov 2026', total: 7500, count: 2 },
+      { month: 'dic 2026', total: 11250, count: 3 },
+    ],
+    bestSellingProducts: [], recentSales: [], lowStock: [], movementCount: 0,
+  });
+
+  const report = await service.getNamedReport(
+    { id: 'user', companyId: 'company', localId: 'local', role: 'ADMIN' },
+    'ventas-mensuales',
+    { from: '', to: '', startAt: null, endExclusive: null },
+  );
+
+  assert.equal(report.rows.length, 3);
+  assert.equal(report.rows[2][0], 'Ventas totales');
+  assert.equal(report.rows[2][2], '5');
+  assert.equal(report.chart.points.length, 2);
+});

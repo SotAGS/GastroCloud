@@ -5,8 +5,7 @@ import { ReportExportService } from '../services/report-export.service';
 import { HttpError } from '../utils/http-error.util';
 
 export const REPORT_CARDS = [
-  { slug: 'ventas-empresa', title: 'Ventas de la empresa', description: 'Consulta el importe total y la cantidad de operaciones.' },
-  { slug: 'ventas-mensuales', title: 'Ventas por mes', description: 'Consulta cómo evolucionaron las ventas.' },
+  { slug: 'ventas-mensuales', title: 'Ventas por mes', description: 'Consulta las ventas mensuales y el total del período.' },
   { slug: 'productos-mas-vendidos', title: 'Productos más vendidos', description: 'Identifica los productos con más unidades vendidas.' },
   { slug: 'ventas-recientes', title: 'Ventas del período', description: 'Revisa las últimas ventas registradas.' },
   { slug: 'stock-periodo', title: 'Existencias de la empresa', description: 'Consulta el stock inicial, sus cambios y el stock final.' },
