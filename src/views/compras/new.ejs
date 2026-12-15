@@ -14,7 +14,7 @@ const productOptions = sortedProducts.map((product) => {
   const stock = stockFor(product);
   const current = Number(stock?.currentQuantity ?? 0);
   const minimum = Number(stock?.minimumQuantity ?? 0);
-  return `<option value="${escapeHtml(product.id)}" data-unit="${escapeHtml(formatProductUnit(product.unit))}" data-supplier-name="${escapeHtml(product.supplier?.businessName || '')}">${product.productType === 'RAW_MATERIAL' ? 'Materia prima' : 'Producto'} — ${escapeHtml(product.sku ? `${product.sku} - ` : '')}${escapeHtml(product.name)} · ${escapeHtml(product.supplier?.businessName || 'Proveedor pendiente')} · stock ${escapeHtml(formatProductQuantity(current, product.unit))}, mínimo ${escapeHtml(formatProductQuantity(minimum, product.unit))}</option>`;
+  return `<option value="${escapeHtml(product.id)}" data-product-name="${escapeHtml(product.name)}" data-unit="${escapeHtml(formatProductUnit(product.unit))}" data-supplier-name="${escapeHtml(product.supplier?.businessName || '')}">${product.productType === 'RAW_MATERIAL' ? 'Materia prima' : 'Producto'} — ${escapeHtml(product.sku ? `${product.sku} - ` : '')}${escapeHtml(product.name)} · ${escapeHtml(product.supplier?.businessName || 'Proveedor pendiente')} · stock ${escapeHtml(formatProductQuantity(current, product.unit))}, mínimo ${escapeHtml(formatProductQuantity(minimum, product.unit))}</option>`;
 }).join('');
 const today = new Date().toISOString().slice(0, 10);
 %>
@@ -44,7 +44,7 @@ const today = new Date().toISOString().slice(0, 10);
                 <div class="row g-2 align-items-end mb-3 purchase-line">
                   <div class="col-md-6">
                     <label class="form-label">Producto y proveedor</label>
-                    <input class="form-control mb-2" type="search" data-product-search placeholder="Buscar por nombre o código" aria-label="Buscar producto de compra" />
+                    <input class="form-control mb-2" type="search" data-product-search placeholder="Buscar por nombre, por ejemplo: pan" aria-label="Buscar producto de compra" autocomplete="off" />
                     <select class="form-select" name="details[0][productId]" required>
                       <option value="">Seleccionar producto</option>${productOptions}
                     </select>
@@ -64,7 +64,7 @@ const today = new Date().toISOString().slice(0, 10);
                 <div class="row g-2 align-items-end mb-3 purchase-line">
                   <div class="col-md-6">
                     <label class="form-label">Producto y proveedor</label>
-                    <input class="form-control mb-2" type="search" data-product-search placeholder="Buscar por nombre o código" aria-label="Buscar producto de compra" />
+                    <input class="form-control mb-2" type="search" data-product-search placeholder="Buscar por nombre, por ejemplo: pan" aria-label="Buscar producto de compra" autocomplete="off" />
                     <select class="form-select" name="details[__INDEX__][productId]">
                       <option value="">Seleccionar producto</option>${productOptions}
                     </select>
@@ -117,8 +117,8 @@ const today = new Date().toISOString().slice(0, 10);
                     var select = event.target.closest('.purchase-line').querySelector('select[name$="[productId]"]');
                     if (!select._allProductOptions) select._allProductOptions = Array.from(select.options).filter(function (option) { return option.value; }).map(function (option) { return option.cloneNode(true); });
                     var selectedId = select.value;
-                    var matching = select._allProductOptions.filter(function (option) { return normalize(option.textContent).includes(search); });
-                    select.replaceChildren(new Option('Seleccionar producto', ''));
+                    var matching = select._allProductOptions.filter(function (option) { return normalize(option.dataset.productName).includes(search); });
+                    select.replaceChildren(new Option(search && !matching.length ? 'No hay productos con ese nombre' : 'Seleccionar producto', ''));
                     matching.forEach(function (option) { select.add(option.cloneNode(true)); });
                     if (matching.some(function (option) { return option.value === selectedId; })) select.value = selectedId;
                     else if (selectedId) {

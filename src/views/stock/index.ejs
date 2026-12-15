@@ -20,6 +20,10 @@ const canSetStockMinimum = user?.role === 'ADMIN' || user?.permissions?.includes
         <button class="btn btn-light" type="submit">Filtrar fechas</button>
         <a class="btn btn-outline-light" href="/stock">Limpiar</a>
       </form>
+      <div class="mb-3">
+        <label class="form-label" for="stock-product-search">Buscar producto</label>
+        <input id="stock-product-search" class="form-control" type="search" placeholder="Escribe parte del nombre, por ejemplo: pan" autocomplete="off" />
+      </div>
       <div class="table-responsive">
         <table class="table table-dark table-hover align-middle">
           <thead>
@@ -36,7 +40,7 @@ const canSetStockMinimum = user?.role === 'ADMIN' || user?.permissions?.includes
             ${(stockItems || [])
               .map(
                 (stock) => `
-                  <tr>
+                  <tr data-stock-product-name="${escapeHtml(stock.product?.name || '')}">
                     <td>${escapeHtml(stock.product?.name || stock.productId)}</td>
                     <td>${escapeHtml(stock.local?.name || '—')}</td>
                     <td>${formatProductQuantity(stock.currentQuantity, stock.product?.unit)}</td>
@@ -56,9 +60,31 @@ const canSetStockMinimum = user?.role === 'ADMIN' || user?.permissions?.includes
                 `,
               )
               .join('') || `<tr><td colspan="${canSetStockMinimum ? 6 : 5}">Todavía no hay productos con stock.</td></tr>`}
+            <tr id="stock-search-empty" hidden><td colspan="${canSetStockMinimum ? 6 : 5}">No hay productos que coincidan con esa búsqueda.</td></tr>
           </tbody>
         </table>
       </div>
     </section>
+    <script>
+      (function () {
+        var search = document.getElementById('stock-product-search');
+        var rows = Array.from(document.querySelectorAll('[data-stock-product-name]'));
+        var empty = document.getElementById('stock-search-empty');
+        if (!search || !empty) return;
+        search.addEventListener('input', function () {
+          var query = normalize(search.value);
+          var visible = 0;
+          rows.forEach(function (row) {
+            var matches = normalize(row.dataset.stockProductName).includes(query);
+            row.hidden = !matches;
+            if (matches) visible += 1;
+          });
+          empty.hidden = !query || visible > 0 || rows.length === 0;
+        });
+        function normalize(value) {
+          return String(value || '').trim().toLocaleLowerCase('es').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+        }
+      })();
+    </script>
   `
 }) %>
