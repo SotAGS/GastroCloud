@@ -62,7 +62,7 @@ const rawMaterialsActive = activeProducts.filter((product) => product.productTyp
 const rawMaterialsInactive = inactiveProducts.filter((product) => product.productType === 'RAW_MATERIAL');
 const defaultSupplierId = viewSuppliers.length === 1 ? viewSuppliers[0].id : '';
 const hasSaleCategories = (categories || []).some((category) => category.isActive && category.nameNormalized !== 'INSUMOS');
-const renderProductTable = (items, isRawMaterial = false) => !items.length ? '<p class="text-light-emphasis">No hay artículos en esta lista.</p>' : `
+const renderProductTable = (items, isRawMaterial = false) => !items.length ? '<p class="text-light-emphasis" data-catalog-empty-list>No hay artículos en esta lista.</p>' : `
   <div class="table-responsive"><table class="table table-dark table-hover align-middle">
     <thead><tr><th>Código - ${isRawMaterial ? 'Insumo' : 'Producto'}</th>${isRawMaterial ? '<th>Proveedor</th>' : ''}${isRawMaterial ? '' : '<th>Precio</th>'}<th>Stock actual</th><th>Estado</th><th>Acciones</th></tr></thead>
     <tbody>${items.map((product) => {
@@ -71,7 +71,7 @@ const renderProductTable = (items, isRawMaterial = false) => !items.length ? '<p
       const productCategories = categoryOptions(product.categoryId, false);
       const unitLabel = formatProductUnit(product.unit);
       return `
-        <tr>
+        <tr data-catalog-product-name="${escapeHtml(product.name)}">
           <td>${escapeHtml(product.sku ? `${product.sku} - ${product.name}` : product.name)}</td>
           ${isRawMaterial ? `<td>${escapeHtml(product.supplier?.businessName || 'Proveedor pendiente de asignación')}${product.supplier && !product.supplier.isActive ? ' (inactivo)' : ''}</td>` : ''}
           ${isRawMaterial ? '' : `<td>$ ${Number(product.salePrice).toFixed(2)} / ${escapeHtml(unitLabel)}</td>`}
@@ -187,6 +187,11 @@ const renderProductTable = (items, isRawMaterial = false) => !items.length ? '<p
           </section>
         </div>
       </div>
+      <div class="mb-3">
+        <label class="form-label" for="catalog-product-search">Buscar producto o insumo</label>
+        <input id="catalog-product-search" class="form-control" type="search" placeholder="Escribe parte del nombre, por ejemplo: pan" autocomplete="off" />
+      </div>
+      <p id="catalog-search-empty" class="text-light-emphasis" hidden>No hay productos o insumos que coincidan con esa búsqueda.</p>
       <form method="get" action="/catalogo/productos" class="d-flex align-items-end gap-2 mb-3">
         <label class="form-label mb-0">Ordenar productos por
           <select class="form-select" name="orden">
@@ -209,6 +214,26 @@ const renderProductTable = (items, isRawMaterial = false) => !items.length ? '<p
       ${renderProductTable(rawMaterialsInactive, true)}
       <script>
         (function () {
+          var catalogSearch = document.getElementById('catalog-product-search');
+          var catalogRows = Array.from(document.querySelectorAll('[data-catalog-product-name]'));
+          var emptyCatalogSearch = document.getElementById('catalog-search-empty');
+          var emptyCatalogLists = Array.from(document.querySelectorAll('[data-catalog-empty-list]'));
+          if (catalogSearch && emptyCatalogSearch) {
+            catalogSearch.addEventListener('input', function () {
+              var query = normalizeCatalogName(catalogSearch.value);
+              var matches = 0;
+              catalogRows.forEach(function (row) {
+                var visible = normalizeCatalogName(row.dataset.catalogProductName).includes(query);
+                row.hidden = !visible;
+                if (visible) matches += 1;
+              });
+              emptyCatalogSearch.hidden = !query || matches > 0;
+              emptyCatalogLists.forEach(function (message) { message.hidden = query.length > 0; });
+            });
+          }
+          function normalizeCatalogName(value) {
+            return String(value || '').trim().toLocaleLowerCase('es').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+          }
           var productForm = document.getElementById('nuevo-producto-form');
           var rawMaterialForm = document.getElementById('nuevo-insumo-form');
           document.querySelectorAll('[data-catalog-form]').forEach(function (button) {
