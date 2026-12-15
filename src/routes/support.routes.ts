@@ -30,8 +30,8 @@ router.post('/cambiar-clave', async (req, res, next) => {
   try {
     const currentPassword = String(req.body.currentPassword ?? '');
     const password = String(req.body.password ?? '');
-    if (Array.from(password).length < 12 || Buffer.byteLength(password, 'utf8') > 72) {
-      throw new HttpError(400, 'La nueva contraseña debe tener al menos 12 caracteres y no superar 72 bytes.');
+    if (Array.from(password).length < 8 || Buffer.byteLength(password, 'utf8') > 72) {
+      throw new HttpError(400, 'La nueva contraseña debe tener al menos 8 caracteres y no superar 72 bytes.');
     }
     const user = await User.findByPk(req.session.user!.id, { rejectOnEmpty: true });
     if (!await bcrypt.compare(currentPassword, user.passwordHash)) {
@@ -207,7 +207,7 @@ router.post(
   body('email').trim().isEmail().normalizeEmail().isLength({ max: 120 }),
   body('recoveryEmail').trim().isEmail().isLength({ max: 120 })
     .custom((value, { req }) => value.toLowerCase() !== String(req.body.email).toLowerCase()),
-  body('password').isLength({ min: 12, max: 72 }),
+  body('password').isLength({ min: 8, max: 72 }),
   async (req, res, next) => {
     try {
       const support = req.session.support!;
@@ -215,7 +215,7 @@ router.post(
         throw new HttpError(403, 'Solo un administrador de GastroCloud puede crear cuentas de soporte.');
       }
       if (!validationResult(req).isEmpty() || Buffer.byteLength(req.body.password, 'utf8') > 72) {
-        throw new HttpError(400, 'Revisa los datos. La contraseña debe tener entre 12 y 72 caracteres.');
+        throw new HttpError(400, 'Revisa los datos. La contraseña debe tener entre 8 y 72 caracteres.');
       }
       const passwordHash = await bcrypt.hash(req.body.password, 10);
       await sequelize.transaction(async (transaction) => {
@@ -251,7 +251,7 @@ router.post('/cuentas/:id',
   body('email').trim().isEmail().normalizeEmail().isLength({ max: 120 }),
   body('recoveryEmail').trim().isEmail().normalizeEmail().isLength({ max: 120 })
     .custom((value, { req }) => value.toLowerCase() !== String(req.body.email).trim().toLowerCase()),
-  body('password').optional({ values: 'falsy' }).isLength({ min: 12, max: 72 }),
+  body('password').optional({ values: 'falsy' }).isLength({ min: 8, max: 72 }),
   async (req, res, next) => {
     try {
       const support = req.session.support!;
@@ -259,7 +259,7 @@ router.post('/cuentas/:id',
         throw new HttpError(403, 'Solo un administrador de GastroCloud puede modificar cuentas de soporte.');
       }
       if (!validationResult(req).isEmpty() || Buffer.byteLength(String(req.body.password ?? ''), 'utf8') > 72) {
-        throw new HttpError(400, 'Revisa los datos. La contraseña nueva, si la cambias, debe tener al menos 12 caracteres y no superar 72 bytes.');
+        throw new HttpError(400, 'Revisa los datos. La contraseña nueva, si la cambias, debe tener al menos 8 caracteres y no superar 72 bytes.');
       }
       await sequelize.transaction(async (transaction) => {
         const account = await SupportAccount.findByPk(String(req.params?.id ?? ''), {

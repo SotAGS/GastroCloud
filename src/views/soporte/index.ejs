@@ -60,7 +60,7 @@
                 <div class="col-md-3"><label class="form-label">Usuario</label><input class="form-control" name="username" maxlength="50" value="<%= account.user.username %>" required /></div>
                 <div class="col-md-3"><label class="form-label">Correo principal</label><input class="form-control" type="email" name="email" maxlength="120" value="<%= account.user.email %>" required /></div>
                 <div class="col-md-3"><label class="form-label">Correo de recuperación</label><input class="form-control" type="email" name="recoveryEmail" maxlength="120" value="<%= account.user.recoveryEmail || '' %>" required /></div>
-                <div class="col-md-6"><label class="form-label">Nueva clave (opcional)</label><input class="form-control" type="password" name="password" minlength="12" maxlength="72" autocomplete="new-password" /><small class="text-light-emphasis">Al guardar, se cerrarán las sesiones de esta cuenta y deberá volver a ingresar.</small></div>
+                <div class="col-md-6"><label class="form-label">Nueva clave (opcional)</label><input class="form-control" type="password" name="password" minlength="8" maxlength="72" autocomplete="new-password" /><small class="text-light-emphasis">Al guardar, se cerrarán las sesiones de esta cuenta y deberá volver a ingresar.</small></div>
                 <div class="col-md-3 d-flex align-items-end"><button class="btn btn-light w-100">Guardar cambios</button></div>
               </form>
             </details>
@@ -70,7 +70,7 @@
             <label>Usuario <input class="form-control" name="username" maxlength="50" required /></label>
             <label>Correo <input class="form-control" type="email" name="email" maxlength="120" required /></label>
             <label>Correo secundario <input class="form-control" type="email" name="recoveryEmail" maxlength="120" required /></label>
-            <label>Contraseña inicial <input class="form-control" type="password" name="password" minlength="12" maxlength="72" required /></label>
+            <label>Contraseña inicial <input class="form-control" type="password" name="password" minlength="8" maxlength="72" required /></label>
             <button class="btn btn-light">Crear soporte</button>
           </form>
         </section>

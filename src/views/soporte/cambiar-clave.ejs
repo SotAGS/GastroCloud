@@ -11,10 +11,10 @@
   <body class="login-body">
     <main class="login-card">
       <h1>Protege tu cuenta de soporte</h1>
-      <p>Antes de continuar, elige una contraseña de al menos 12 caracteres.</p>
+      <p>Antes de continuar, elige una contraseña de al menos 8 caracteres.</p>
       <form method="post" action="/soporte/cambiar-clave" class="login-form">
         <label>Contraseña actual <input type="password" class="form-control" name="currentPassword" required /></label>
-        <label>Nueva contraseña <input type="password" class="form-control" name="password" minlength="12" maxlength="72" required /></label>
+        <label>Nueva contraseña <input type="password" class="form-control" name="password" minlength="8" maxlength="72" required /></label>
         <button class="btn btn-light">Guardar contraseña</button>
       </form>
       <form method="post" action="/auth/logout" class="mt-3"><button class="btn btn-outline-light">Cerrar sesión</button></form>

@@ -99,9 +99,6 @@ export class PasswordRecoveryService {
       if (!user) throw new HttpError(400, 'El enlace de recuperación es inválido o venció.');
       const company = await activeCompanyFor(user, transaction);
       if (!company) throw new HttpError(400, 'El enlace de recuperación es inválido o venció.');
-      if (company.isSupportOperator && Array.from(password).length < 12) {
-        throw new HttpError(400, 'Las cuentas de soporte requieren al menos 12 caracteres.');
-      }
       user.passwordHash = await bcrypt.hash(password, 10);
       user.resetTokenHash = null;
       user.resetExpiresAt = null;

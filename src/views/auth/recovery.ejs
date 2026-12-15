@@ -27,7 +27,7 @@
         <p>El enlace es de un solo uso y vence a los 30 minutos.</p>
         <form method="post" action="/auth/restablecer" class="login-form recovery-form">
           <input type="hidden" name="token" id="token" value="<%= token %>" />
-          <label for="password">Nueva contraseña (mínimo 8 caracteres; soporte, 12)</label>
+          <label for="password">Nueva contraseña (mínimo 8 caracteres)</label>
           <input id="password" class="form-control" type="password" name="password" minlength="8" autocomplete="new-password" required />
           <label for="confirmPassword">Repetir contraseña</label>
           <input id="confirmPassword" class="form-control" type="password" name="confirmPassword" minlength="8" autocomplete="new-password" required />

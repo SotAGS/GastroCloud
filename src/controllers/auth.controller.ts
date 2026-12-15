@@ -96,7 +96,7 @@ export class AuthController {
             homeLocalId: user.localId,
             targetCompanyId: null,
             canManageSupport: support.canManageSupport,
-            mustChangePassword: Array.from(String(req.body.password)).length < 12
+            mustChangePassword: Array.from(String(req.body.password)).length < 8
               || Buffer.byteLength(req.body.password, 'utf8') > 72,
           };
         }
